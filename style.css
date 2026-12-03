@@ -690,8 +690,8 @@ footer {
 }
 
 .post-hero-image {
-  max-width: 100%;
-  margin: 0 0 4vh;
+  max-width: 760px;
+  margin: 0 auto 4vh;
 }
 .post-hero-image img {
   width: 100%;
@@ -699,6 +699,8 @@ footer {
   max-height: 60vh;
   object-fit: cover;
   display: block;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
 }
 
 .post-body {
