@@ -1386,3 +1386,270 @@ footer {
   margin-top: 1rem;
   display: block;
 }
+
+/* ============================================================
+   CYBERSEC — Achievements
+   ============================================================ */
+.achievements {
+  padding: 8vh 6vw;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.achievements h2 {
+  font-size: 1.5rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.llm-intro {
+  color: var(--ink-soft);
+  margin-bottom: 3rem;
+  font-size: 1.05rem;
+}
+
+.achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(400px, 1fr));
+  gap: 2rem;
+}
+
+.achievement-card {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 1.5rem;
+  padding: 2rem;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.achievement-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+  background: var(--line);
+}
+
+.achievement-icon {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  flex-shrink: 0;
+}
+
+.achievement-icon svg {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+}
+
+.achievement-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.achievement-title {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0 0 0.75rem;
+  line-height: 1.3;
+  color: var(--ink);
+}
+
+.achievement-description {
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  margin: 0 0 1rem;
+  max-width: 65ch;
+}
+
+.achievement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.achievement-year {
+  color: var(--accent-soft);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.2rem 0.5rem;
+}
+
+.achievement-type {
+  color: var(--ink-soft);
+}
+
+.achievement-severity {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+
+.achievement-severity.severity-critical {
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.achievement-severity.severity-high {
+  background: #B91C1C;
+  color: white;
+}
+
+.achievement-severity.severity-medium {
+  background: #B45309;
+  color: white;
+}
+
+.achievement-severity.severity-low {
+  background: #166534;
+  color: white;
+}
+
+.achievement-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.achievement-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0.12rem 0.45rem;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+
+.achievement-card:hover .achievement-tag {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.achievement-link {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-weight: 500;
+  align-self: flex-start;
+  transition: opacity 0.15s ease;
+}
+
+.achievement-link:hover {
+  opacity: 0.8;
+  text-decoration: underline;
+}
+
+/* ============================================================
+   CYBERSEC — Malware
+   ============================================================ */
+.malware {
+  padding: 8vh 6vw;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.malware h2 {
+  font-size: 1.5rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  margin-bottom: 0.5rem;
+}
+
+.malware .llm-intro {
+  margin-bottom: 2.5rem;
+}
+
+.malware-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.malware-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2rem;
+  align-items: center;
+  padding: 1.5rem 0;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.15s ease;
+}
+
+.malware-row:hover {
+  background: var(--line);
+}
+
+.malware-row:hover .malware-link {
+  text-decoration: underline;
+}
+
+.malware-name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.15rem;
+}
+
+.malware-meta {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.malware-link {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .achievements-grid {
+    grid-template-columns: 1fr;
+  }
+  .achievement-card {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .achievement-icon {
+    margin: 0 auto;
+  }
+  .achievement-link {
+    align-self: center;
+  }
+  .achievement-meta {
+    justify-content: center;
+  }
+  .achievement-tags {
+    justify-content: center;
+  }
+  .malware-row {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+  .malware-link {
+    margin-top: 0.5rem;
+  }
+}
