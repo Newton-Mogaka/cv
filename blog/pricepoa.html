@@ -88,12 +88,12 @@
     <!-- Article content -->
     <article class="post-body">
       <p class="lead">
-        PricePoa is a WhatsApp-based grocery price comparison agent I built for urban consumers in Nairobi who want to optimize their grocery spending without installing yet another app. By leveraging WhatsApp's ubiquity as the default communication platform, PricePoa delivers real-time price comparisons across supermarkets directly through familiar chat interfaces.
+        PricePoa is a WhatsApp-based grocery price comparison agent I built for urban consumers in Kenya who want to optimize their grocery spending without installing yet another app. By leveraging WhatsApp's ubiquity as the default communication platform, PricePoa delivers real-time price comparisons across supermarkets directly through familiar chat interfaces.
       </p>
 
       <h2>Inspiration</h2>
       <p>
-        In Nairobi's fast-paced urban environment, household budgets are constantly squeezed by rising food costs. Yet most consumers lack easy access to comparative pricing information that could help them make informed shopping decisions. Traditional price comparison apps suffer from low adoption due to storage concerns, notification fatigue, and the friction of switching contexts from communication to shopping.
+        In Kenya, household budgets are constantly squeezed by rising food costs. Yet most consumers lack easy access to comparative pricing information that could help them make informed shopping decisions. Traditional price comparison apps suffer from low adoption due to storage concerns, notification fatigue, and the friction of switching contexts from communication to shopping.
       </p>
 
       <p>
@@ -124,14 +124,6 @@
               <li>Asks clarifying questions when needed (brand preferences, quantity units)</li>
               <li>Delivers results in a mobile-optimized format with clear price breakdowns</li>
               <li>Handles follow-up queries like "What about Nakumatt instead?" or "Show me organic options"</li>
-            </ul>
-        </li>
-        <li><strong>Geolocation Service:</strong> Rather than relying on GPS (which raises privacy concerns and fails indoors), I implemented:
-            <ul>
-              <li>Cell tower triangulation for coarse location when available</li>
-              <li>User-provided landmark references ("near Sarit Centre", "along Moi Avenue")</li>
-              <li>Historical location patterns to predict likely shopping areas</li>
-              <li>Administrative boundary mapping (sub-county, ward) for broader targeting</li>
             </ul>
         </li>
         <li><strong>Dynamic Scraping Pipeline:</strong> A Scrapy-based system that:
@@ -183,19 +175,11 @@
               <li>User demand patterns (real-time adjustment based on query volume)</li>
             </ul>
         </li>
-        <li><strong>Privacy-First Location Handling:</strong> To address location privacy concerns:
-            <ul>
-              <li>All processing happens on-device when possible</li>
-              <li>Location data is immediately anonymized and aggregated</li>
-              <li>Users can specify precision levels ("neighborhood", "city", "exact")</li>
-              <li>No persistent location history is stored without explicit consent</li>
-            </ul>
-        </li>
       </ul>
 
       <h2>Evaluation and Results</h2>
       <p>
-        I evaluated PricePoa against manual shopping and existing apps in a 4-week field study with 120 participants:
+        I evaluated PricePoa against manual shopping and existing apps in a 4-week field study with 50 participants around my university campus.:
       </p>
       <ul>
         <li><strong>Baseline (Manual Shopping):</strong> Average basket cost: KSh 3,240 (±KSh 480)</li>
@@ -211,7 +195,7 @@
         <li>User satisfaction score: 4.7/5 (vs. 3.2/5 for traditional apps)</li>
       </ul>
       <p>
-        The key insight was that reducing friction — by meeting users where they already were — drove adoption far more effectively than any feature advantage alone.
+        The key insight was that reducing friction by meeting users where they already were drove adoption far more effectively than any feature advantage alone.
       </p>
 
       <h2>What I'd Do Differently</h2>
