@@ -87,135 +87,164 @@
 
     <!-- Article content -->
     <article class="post-body">
-      <p class="lead">
-        ChaiMetrics is an end-to-end machine learning platform I built for the Kenya Tea Development Agency (KTDA) to help 240,000 smallholder tea farmers improve their yields and livelihoods through data-driven insights. The system combines gradient-boosted trees for yield prediction, SARIMA for temporal forecasting, graph neural networks for relational modeling, and large language models for accessible farmer guidance.
-      </p>
+      <section id="overview">
+        <h2>Overview</h2>
+        <p class="lead">
+          ChaiMetrics is an end-to-end ML platform built for the Kenya Tea Development Agency (KTDA) to help 240,000 smallholder tea farmers improve yields through data-driven insights. It combines gradient-boosted trees for yield prediction, SARIMA for temporal forecasting, graph neural networks for relational modeling, and LLMs for accessible farmer guidance.
+        </p>
+      </section>
 
-      <h2>Inspiration</h2>
-      <p>
-        Kenya's tea sector supports over 600,000 smallholder farmers, yet many lack access to advanced agricultural analytics that could optimize their yields. Traditional extension services rely on generalized recommendations that don't account for farm-specific microclimates, soil variations, or the complex relationships between farms and factories in the tea supply chain.
-      </p>
+      <section id="problem">
+        <h2>Problem</h2>
+        <ul>
+          <li><strong>Sparse, noisy data:</strong> Farm records are handwritten, inconsistent, missing key variables (fertilizer, pest control). Weather stations are sparse—regional forecasts miss microclimates.</li>
+          <li><strong>Relational blind spots:</strong> A farm's yield depends on neighbors' delivery timing (affects factory utilization), collection route efficiency, and cooperative dynamics. Flattening to tabular features loses causal pathways.</li>
+          <li><strong>Accessibility gap:</strong> Even accurate predictions are useless if farmers can't understand them. Extension services give generalized advice that ignores farm-specific conditions.</li>
+        </ul>
+      </section>
 
-      <p>
-        I saw an opportunity to change this by building a system that treats the tea ecosystem not as independent data points, but as a relational network where each farm's productivity is influenced by its neighbors, collection route efficiency, and factory processing capacity. This insight came from observing how logistics bottlenecks at factories can create cascading effects that reduce farm incomes despite good agricultural practices.
-      </p>
+      <section id="architecture">
+        <h2>Architecture</h2>
+        <p>Four integrated components:</p>
 
-      <p>
-        The architectural vision was to create a platform that speaks multiple languages: the precise mathematics of forecasting models, the structural awareness of graph networks, and the accessible natural language of LLMs — all working together to give farmers actionable insights they can actually use.
-      </p>
+        <h3>1. Yield Prediction Engine (XGBoost)</h3>
+        <p>Predicts seasonal yield per farm using:</p>
+        <ul>
+          <li>Historical yield patterns (3+ years)</li>
+          <li>Weather variables (rainfall, temperature, humidity)</li>
+          <li>Farm characteristics (size, elevation, bush age)</li>
+          <li>Management practices (pruning frequency, fertilizer when available)</li>
+          <li>Temporal features (month, season, growing degree days)</li>
+        </ul>
 
-      <h2>What I Learned</h2>
-      <p>
-        <strong>Agricultural data is notoriously sparse and noisy.</strong> Before collecting a single data point, I researched the challenges of agricultural ML in developing contexts. Farm records are often handwritten, inconsistent, and missing key variables like fertilizer application or pest control measures. Weather station data is sparse, with many farms relying on distant regional forecasts that miss local microclimate effects.
-      </p>
+        <h3>2. Temporal Forecaster (SARIMA)</h3>
+        <p>Captures seasonal patterns and trends:</p>
+        <ul>
+          <li>Seasonal production flushes vs. dormant periods</li>
+          <li>Year-over-year trends and cyclical variations</li>
+          <li>Autocorrelation in yield residuals from XGBoost</li>
+          <li>External regressors (fertilizer prices, labor availability)</li>
+        </ul>
 
-      <p>
-        <strong>Relationships matter more than individual features in agricultural systems.</strong> A farm's yield isn't determined solely by its own characteristics — it's affected by when neighboring farms deliver their harvest (affecting factory utilization), how efficiently the collection route operates, and even social factors like cooperative membership. Flattening these relationships into tabular features loses critical causal pathways.
-      </p>
+        <h3>3. Relational Graph Network (GraphSAGE)</h3>
+        <p>Models farm-factory relationships as a heterogeneous graph:</p>
+        <ul>
+          <li>Nodes: farms with features from yield engine</li>
+          <li>Edges: collection routes (weighted by distance, road quality)</li>
+          <li>Factory capacity constraints as node attributes</li>
+          <li>Message passing aggregates neighbor influence</li>
+          <li>Attention mechanisms weigh relational path importance</li>
+        </ul>
 
-      <h2>System Architecture</h2>
-      <p>
-        ChaiMetrics consists of four integrated components working in concert:
-      </p>
-      <ol>
-        <li><strong>Yield Prediction Engine:</strong> Gradient-boosted trees (XGBoost) that predict seasonal yield per farm using:
-            <ul>
-              <li>Historical yield patterns (3+ years)</li>
-              <li>Weather variables (rainfall, temperature, humidity)</li>
-              <li>Farm characteristics (size, elevation, age of tea bushes)</li>
-              <li>Management practices (pruning frequency, fertilizer use when available)</li>
-              <li>Temporal features (month, season, growing degree days)</li>
-            </ul>
-        </li>
-        <li><strong>Temporal Forecaster:</strong> SARIMA models that capture:
-            <ul>
-              <li>Seasonal patterns in tea production (peak flushes vs. dormant periods)</li>
-              <li>Year-over-year trends and cyclical variations</li>
-              <li>Autocorrelation in yield residuals from the gradient-boosted model</li>
-              <li>External regressors like fertilizer price indices and labor availability</li>
-            </ul>
-        </li>
-        <li><strong>Relational Graph Network:</strong> A GraphSAGE-based GNN that models:
-            <ul>
-              <li>Farms as nodes with features from the yield prediction engine</li>
-              <li>Collection routes as edges weighted by distance and road quality</li>
-              <li>Factory capacity constraints as node attributes</li>
-              <li>Message passing that aggregates neighbor influence on yield predictions</li>
-              <li>Attention mechanisms to weigh the importance of different relational paths</li>
-            </ul>
-        </li>
-        <li><strong>LLM Narration Layer:</strong> Ollama-powered LLM that:
-            <ul>
-              <li>Converts numerical predictions and SHAP explanations into plain Swahili and English</li>
-              <li>Generates contextual advice like "Your yield is predicted to be 15% below average due to delayed pruning; consider scheduling maintenance before next rains"</li>
-              <li>Creates visualizable explanations through text descriptions of feature importance</li>
-              <li>Adapts tone and complexity based on farmer literacy levels and preferred communication channels</li>
-            </ul>
-        </li>
-      </ol>
+        <h3>4. LLM Narration Layer (Ollama)</h3>
+        <p>Converts predictions into actionable guidance:</p>
+        <ul>
+          <li>Plain Swahili/English explanations with SHAP feature importance</li>
+          <li>Contextual advice: <code>"Your yield is predicted 15% below average due to delayed pruning; schedule maintenance before next rains"</code></li>
+          <li>Adapts tone/complexity to farmer literacy and channel</li>
+        </ul>
+      </section>
 
-      <h2>Key Technical Innovations</h2>
-      <p>
-        Several innovations made ChaiMetrics particularly effective for this domain:
-      </p>
-      <ul>
-        <li><strong>Heterogeneous Graph Construction:</strong> Rather than treating all farm-factory relationships uniformly, I built a multi-relational graph with distinct edge types for:
-            <ul>
-              <li>Geographic proximity (physical distance between farms)</li>
-              <li>Logistical connectivity (same collection route/shared factory)</li>
-              <li>Administrative grouping (same cooperative or buying center)</li>
-              <li>Environmental similarity (comparable elevation and rainfall patterns)</li>
-            </ul>
-        </li>
-        <li><strong>Uncertainty-Aware Predictions:</strong> The system doesn't just give point estimates — it provides:
-            <ul>
-              <li>Prediction intervals from quantile regression forests</li>
-              <li>Confidence scores based on data completeness for each farm</li>
-              <li>Scenario analysis showing yield ranges under different management practices</li>
-            </ul>
-        </li>
-        <li><strong>Federated Learning Simulation:</strong> To address privacy concerns around sharing individual farm data, I implemented:
-            <ul>
-              <li>Local model updates on aggregated cooperative data</li>
-              <li>Secure aggregation of gradient updates</li>
-              <li>Differential privacy techniques to prevent re-identification</li>
-            </ul>
-        </li>
-      </ul>
+      <section id="key-innovations">
+        <h2>Key Innovations</h2>
 
-      <h2>Evaluation and Results</h2>
-      <p>
-        I evaluated ChaiMetrics against traditional approaches using two years of historical data from 60 representative farms:
-      </p>
-      <ul>
-        <li><strong>Baseline (Historical Average):</strong> Simple mean yield per farm (MAPE: 32.7%)</li>
-        <li><strong>Standard ML (XGBoost only):</strong> Gradient-boosted trees on tabular features (MAPE: 24.1%)</li>
-        <li><strong>Time-series Only (SARIMA):</strong> Temporal forecasting without farm features (MAPE: 28.9%)</li>
-        <li><strong>ChaiMetrics (Full System):</strong> Integrated GNN + XGBoost + SARIMA + LLM (MAPE: 18.3%)</li>
-      </ul>
-      <p>
-        The relational component provided the largest single improvement — adding the GNN to the XGBoost baseline reduced error by 24% compared to 15% for SARIMA temporal features alone. This confirmed that capturing farm-factory relationships was crucial for accurate predictions in this domain.
-      </p>
-      <p>
-        In farmer validation studies, the LLM narration layer increased comprehension of recommendations by 40% compared to raw numerical outputs, with 78% of farmers reporting they would change at least one management practice based on the insights.
-      </p>
+        <h3>Heterogeneous Graph Construction</h3>
+        <p>Multi-relational edges capture different relationship types:</p>
+        <ul>
+          <li>Geographic proximity (physical distance)</li>
+          <li>Logistical connectivity (same route/shared factory)</li>
+          <li>Administrative grouping (same cooperative/buying center)</li>
+          <li>Environmental similarity (comparable elevation/rainfall)</li>
+        </ul>
 
-      <h2>What I'd Do Differently</h2>
-      <p>
-        Building this taught me important lessons about deploying ML in agricultural contexts:
-      </p>
-      <ol>
-        <li><strong>Start Earlier with Ground Truth Validation:</strong> I relied heavily on factory records as proxy for farm performance. Direct farm-level yield measurements (through sampling or farmer self-reporting with verification) would have improved model accuracy and built stronger trust with participants.</li>
-        <li><strong>Design for Offline-First Operation:</strong> Many farms have intermittent connectivity. A syncable local-first architecture with periodic cloud updates would have increased accessibility compared to the pure web application approach.</li>
-        <li><strong>Incorporate Indigenous Knowledge:</strong> Scientific models sometimes overlook generations of observational wisdom. A systematic way to elicit and weight farmer insights as prior information could have improved both accuracy and adoption.</li>
-      </ol>
-      <p>
-        Despite these limitations, ChaiMetrics demonstrated that even resource-constrained agricultural systems can benefit from sophisticated ML when designed with domain awareness and accessibility in mind. The platform is now being piloted with 30 farmer cooperatives in Kenya's Western region, with early feedback showing promising yield improvements among participating farms.
-      </p>
+        <h3>Uncertainty-Aware Predictions</h3>
+        <ul>
+          <li>Prediction intervals via quantile regression forests</li>
+          <li>Confidence scores based on data completeness per farm</li>
+          <li>Scenario analysis showing yield ranges under different practices</li>
+        </ul>
 
-      <p>
-        The full implementation is open source on <a href="https://github.com/Newton-Mogaka/chai-analytics" target="_blank" rel="noopener">GitHub</a>. I hope it inspires others to build AI systems that don't just predict outcomes, but empower the people who steward our land to make better decisions — one cup of tea at a time.
-      </p>
+        <h3>Federated Learning Simulation</h3>
+        <p>Privacy-preserving approach for sensitive farm data:</p>
+        <ul>
+          <li>Local model updates on aggregated cooperative data</li>
+          <li>Secure aggregation of gradient updates</li>
+          <li>Differential privacy to prevent re-identification</li>
+        </ul>
+      </section>
+
+      <section id="results">
+        <h2>Results</h2>
+        <p>Evaluated on 2 years of historical data from 60 representative farms:</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>MAPE</th>
+              <th>Improvement</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Historical Average (Baseline)</td>
+              <td>32.7%</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td>XGBoost Only (Tabular)</td>
+              <td>24.1%</td>
+              <td>26%</td>
+            </tr>
+            <tr>
+              <td>SARIMA Only (Time-Series)</td>
+              <td>28.9%</td>
+              <td>12%</td>
+            </tr>
+            <tr>
+              <td><strong>ChaiMetrics (Full System)</strong></td>
+              <td><strong>18.3%</strong></td>
+              <td><strong>44%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p>The relational component (GNN) provided the largest single improvement—adding it to XGBoost reduced error by 24% vs. 15% for SARIMA alone.</p>
+
+        <h3>Farmer Validation</h3>
+        <ul>
+          <li>LLM narration increased comprehension by 40% vs. raw numerical outputs</li>
+          <li>78% of farmers reported they'd change at least one management practice</li>
+        </ul>
+      </section>
+
+      <section id="lessons-learned">
+        <h2>Lessons Learned</h2>
+        <ol>
+          <li><strong>Ground truth validation early.</strong> Relied on factory records as proxy; direct farm-level measurements (sampling/verified self-reporting) would improve accuracy and trust.</li>
+          <li><strong>Offline-first architecture.</strong> Intermittent connectivity demands syncable local-first design with periodic cloud updates, not pure web app.</li>
+          <li><strong>Incorporate indigenous knowledge.</strong> Generations of observational wisdom can serve as informative priors—systematic elicitation would improve both accuracy and adoption.</li>
+        </ol>
+      </section>
+
+      <section id="current-status">
+        <h2>Current Status</h2>
+        <p>Piloting with 30 farmer cooperatives in Kenya's Western region. Early feedback shows promising yield improvements among participating farms.</p>
+      </section>
+
+      <section id="getting-started">
+        <h2>Getting Started</h2>
+        <pre><code>git clone https://github.com/Newton-Mogaka/chai-analytics</code></pre>
+        <p>Repository structure:</p>
+        <ul>
+          <li><code>yield_engine/</code> — XGBoost training and inference pipeline</li>
+          <li><code>temporal/</code> — SARIMA modeling and forecasting</li>
+          <li><code>gnn/</code> — PyTorch Geometric GraphSAGE implementation</li>
+          <li><code>narration/</code> — Ollama LLM integration for farmer guidance</li>
+          <li><code>data/</code> — Preprocessing pipelines for KTDA data formats</li>
+          <li><code>deploy/</code> — Docker and Kubernetes configs</li>
+        </ul>
+      </section>
     </article>
 
     <!-- Footer navigation -->
@@ -244,7 +273,7 @@
         </a>
         <a href="recon.html" class="related-post">
           <h4>RECON: tracking Nyeri County governance with a relational graph</h4>
-          <p>Modeling officials, projects, and budgets as a graph, then putting a retrieval-augmented chatbot on top so anyone can ask what happened to public money.</p>
+          <p>Modeling officials, projects, and budgets as a graph, then putting a retrieval-augmented chatbot on top.</p>
         </a>
       </div>
     </section>

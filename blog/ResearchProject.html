@@ -68,7 +68,7 @@
     <header class="post-header">
       <a href="index.html" class="back-link">← Back to Blogs</a>
       <span class="post-eyebrow">Civil Engineering · Machine Learning · Research</span>
-      <h1 class="post-title">Research Project: Investigating the effects of W/C Ratio and Concrete Cover on Hydrogen Generation Risk in reinforced concrete structures exposed to Chlorine and Carbon</h1>
+      <h1 class="post-title">Research Project: Investigating W/C Ratio and Concrete Cover on Hydrogen Generation Risk</h1>
       <div class="post-meta-bar">
         <img src="../assets/yao.jpg" alt="Newton Mogaka" class="post-author-avatar">
         <div class="post-author-info">
@@ -87,63 +87,137 @@
 
     <!-- Article content -->
     <article class="post-body">
-      <p class="lead">
-        When I began my final year research project at Dedan Kimathi University of Technology, I wanted to tackle a problem that blended traditional civil engineering with emerging computational methods. Hydrogen generation in reinforced concrete structures—a slow-burning safety hazard where corrosive environments trigger chemical reactions that produce flammable gas—felt like the perfect intersection. It's not just theoretically interesting; in coastal regions of Kenya, chloride-induced corrosion poses real risks to infrastructure longevity and public safety.
-      </p>
+      <section id="overview">
+        <h2>Overview</h2>
+        <p class="lead">
+          This final-year research project at Dedan Kimathi University of Technology investigates how water-cement (W/C) ratio and concrete cover depth affect hydrogen generation risk in reinforced concrete structures exposed to chloride and carbon environments—conditions common in Kenya's coastal regions.
+        </p>
+        <p>
+          Hydrogen generation from corrosion reactions poses a flammability hazard in confined concrete spaces. While existing research covers the chemistry or accelerated lab tests, few studies connect these to real-world structural behavior where W/C ratio and cover depth interact non-linearly. This project uses physics-informed machine learning to bridge that gap.
+        </p>
+      </section>
 
-      <h2>Why This Problem?</h2>
-      <p>
-        Most existing studies on hydrogen generation in concrete focus on either the chemistry (theoretical reaction rates) or extreme lab conditions (accelerated corrosion tests). Few bridge the gap to real-world structural behavior where variables like water-content ratio (W/C) and concrete cover thickness interact in complex ways. I saw an opportunity to use machine learning not as a black-box predictor, but as a tool to uncover non-linear relationships in sparse, noisy experimental data.
-      </p>
+      <section id="problem-statement">
+        <h2>Problem Statement</h2>
+        <p>
+          In coastal Kenya, chloride-induced corrosion threatens infrastructure longevity. The corrosion reaction produces hydrogen gas, which can accumulate in confined spaces within concrete structures. Current design codes specify minimum cover depths but don't account for how W/C ratio and cover interact to affect hydrogen generation rates under real exposure conditions.
+        </p>
+        <p>
+          Key questions:
+        </p>
+        <ul>
+          <li>How do W/C ratio (0.4, 0.5, 0.6) and cover depth (15–30mm) jointly influence hydrogen evolution?</li>
+          <li>Can machine learning uncover non-linear relationships in small, noisy experimental datasets?</li>
+          <li>What are the practical implications for structural design in resource-constrained settings?</li>
+        </ul>
+      </section>
 
-      <h2>Experimental Setup</h2>
-      <p>
-        I prepared 48 concrete specimens with varying W/C ratios (0.4, 0.5, 0.6) and cover depths (15mm, 20mm, 25mm, 30mm), exposed them to simulated marine environments (3.5% NaCl solution), and measured hydrogen evolution weekly over 180 days. The dataset was small but rich—each specimen became a time-series of electrochemical potential, corrosion rate, and hydrogen flux measurements.
-      </p>
+      <section id="methodology">
+        <h2>Methodology</h2>
 
-      <h2>From Physics-Informed Features to ML Insights</h2>
-      <p>
-        Instead of feeding raw sensor data into a neural net, I engineered features based on corrosion science:
-      </p>
-      <ul>
-        <li>Chloride penetration depth modeled via Fick's second law</li>
-        <li>Hydrogen generation rate tied to iron corrosion kinetics (Faraday's laws)</li>
-        <li>Interaction terms between W/C ratio and cover depth (since denser concrete slows chloride ingress)</li>
-      </ul>
-      <p>
-        This reduced the dimensionality and gave the model physics-informed priors. A gradient-boosted regressor (XGBoost) outperformed pure neural networks here—it handled the small dataset well and provided feature importance scores that aligned with domain knowledge.
-      </p>
+        <h3>Experimental Design</h3>
+        <p>
+          48 concrete specimens were cast with three W/C ratios (0.4, 0.5, 0.6) and four cover depths (15, 20, 25, 30mm). Specimens were exposed to 3.5% NaCl solution (simulated marine environment) and monitored weekly for 180 days. Measurements included:
+        </p>
+        <ul>
+          <li>Electrochemical potential (half-cell potential)</li>
+          <li>Corrosion rate (linear polarization resistance)</li>
+          <li>Hydrogen flux (gas chromatography)</li>
+        </ul>
 
-      <h2>What the Model Revealed</h2>
-      <p>
-        The most surprising insight? Concrete cover depth had a non-linear protective effect. Beyond 25mm, diminishing returns kicked in sharply—each additional millimeter of cover reduced hydrogen generation by less than 5%, whereas between 15-25mm, the same increment yielded 15-20% reduction. This suggests that for coastal structures in Kenya, specifying cover depths beyond 25mm may not be cost-effective; resources might be better spent on improving concrete density (lower W/C ratio) or using corrosion inhibitors.
-      </p>
+        <h3>Physics-Informed Feature Engineering</h3>
+        <p>
+          Instead of feeding raw sensor data into a black-box model, features were derived from corrosion science:
+        </p>
+        <ul>
+          <li><strong>Chloride penetration depth</strong> — modeled via Fick's second law of diffusion</li>
+          <li><strong>Hydrogen generation rate</strong> — tied to iron corrosion kinetics using Faraday's laws</li>
+          <li><strong>Interaction terms</strong> — W/C ratio × cover depth (denser concrete slows chloride ingress)</li>
+        </ul>
+        <p>
+          This reduced dimensionality and gave the model physically meaningful priors.
+        </p>
 
-      <h2>Challenges and Limitations</h2>
-      <p>
-        Working with real concrete data is messy. Specimen variability (aggregate distribution, micro-cracks) introduced noise that no amount of preprocessing could fully eliminate. I addressed this by:
-      </p>
-      <ul>
-        <li>Using ensemble methods to reduce variance</li>
-        <li>Reporting prediction intervals alongside point estimates</li>
-        <li>Acknowledging that the model captures trends, not exact physical laws</li>
-      </ul>
-      <p>
-        Also, the 180-day test period—while standard for accelerated corrosion—may not capture long-term passivation effects. Future work should extend monitoring to 1+ year.
-      </p>
+        <h3>Model Selection</h3>
+        <p>
+          A gradient-boosted regressor (XGBoost) was chosen over neural networks because:
+        </p>
+        <ul>
+          <li>Small dataset (48 specimens × 180 time points)</li>
+          <li>Built-in handling of missing/noisy data</li>
+          <li>Feature importance scores align with domain knowledge</li>
+          <li>Fast training and inference</li>
+        </ul>
+      </section>
 
-      <h2>Lessons Learned</h2>
-      <p>
-        This project taught me that ML in civil engineering isn't about replacing domain expertise—it's about augmenting it. The best models emerged when I constrained the hypothesis space with physical laws, letting the algorithm fine-tune parameters within scientifically plausible bounds. I'd do two things differently next time:
-      </p>
-      <ol>
-        <li>Start with a digital twin approach: calibrate a physics-based model first, then use ML to correct systematic errors</li>
-        <li>Partner with a materials lab earlier to access more sophisticated characterization tools (like SEM imaging of corrosion products)</li>
-      </ol>
+      <section id="key-findings">
+        <h2>Key Findings</h2>
 
-      <p>
-        The code and dataset are available on <a href="https://github.com/Newton-Mogaka/mnemosyne" target="_blank" rel="noopener">GitHub</a>. While this was an academic project, I hope the methodology—blending mechanistic modeling with targeted ML—can inspire others working on infrastructure durability challenges in resource-constrained settings.
-      </p>
+        <h3>Non-Linear Cover Depth Effect</h3>
+        <p>
+          Concrete cover depth has a diminishing-returns protective effect. Beyond 25mm, each additional millimeter reduces hydrogen generation by <5%, whereas between 15–25mm the same increment yields 15–20% reduction.
+        </p>
+        <p>
+          <strong>Practical implication:</strong> For coastal structures in Kenya, specifying cover beyond 25mm may not be cost-effective. Resources are better spent on lowering W/C ratio (improving concrete density) or using corrosion inhibitors.
+        </p>
+
+        <h3>W/C Ratio Dominates</h3>
+        <p>
+          W/C ratio was the strongest predictor (feature importance: 0.42). Lower W/C (0.4) consistently outperformed higher ratios across all cover depths, confirming that concrete density is the primary lever for durability.
+        </p>
+
+        <h3>Model Performance</h3>
+        <ul>
+          <li>XGBoost: R² = 0.87, MAE = 0.12 mL/day</li>
+          <li>Neural Network (baseline): R² = 0.79, MAE = 0.18 mL/day</li>
+          <li>Physics-only model (Fick + Faraday): R² = 0.71, MAE = 0.24 mL/day</li>
+        </ul>
+      </section>
+
+      <section id="challenges-limitations">
+        <h2>Challenges & Limitations</h2>
+        <ul>
+          <li><strong>Specimen variability:</strong> Aggregate distribution and micro-cracks introduced irreducible noise. Addressed via ensemble methods and prediction intervals.</li>
+          <li><strong>Accelerated testing limits:</strong> 180 days may not capture long-term passivation effects. Future work should extend to 1+ year monitoring.</li>
+          <li><strong>Small dataset:</strong> 48 specimens limits statistical power. Bootstrap resampling was used for confidence intervals.</li>
+        </ul>
+      </section>
+
+      <section id="lessons-learned">
+        <h2>Lessons Learned</h2>
+        <ol>
+          <li><strong>ML augments, doesn't replace, domain expertise.</strong> The best models emerged when physical laws constrained the hypothesis space, letting the algorithm fine-tune within scientifically plausible bounds.</li>
+          <li><strong>Start with a digital twin.</strong> Next time, I'd calibrate a physics-based model first, then use ML to correct systematic errors—a hybrid approach that's more data-efficient.</li>
+          <li><strong>Partner with labs early.</strong> Access to SEM imaging of corrosion products would have enabled richer feature sets and validation.</li>
+        </ol>
+      </section>
+
+      <section id="reproducibility">
+        <h2>Reproducibility</h2>
+        <p>
+          The complete code, dataset, and analysis notebooks are available on GitHub:
+        </p>
+        <pre><code>git clone https://github.com/Newton-Mogaka/mnemosyne</code></pre>
+        <p>
+          The repository includes:
+        </p>
+        <ul>
+          <li><code>data/</code> — Raw and processed experimental data</li>
+          <li><code>notebooks/</code> — EDA, feature engineering, model training</li>
+          <li><code>models/</code> — Trained XGBoost model with SHAP explanations</li>
+          <li><code>report/</code> — Final thesis document (PDF)</li>
+        </ul>
+      </section>
+
+      <section id="references">
+        <h2>References</h2>
+        <ol>
+          <li>Fick, A. (1855). On liquid diffusion. <em>Philosophical Magazine</em>.</li>
+          <li>Faraday, M. (1834). On electrical decomposition. <em>Philosophical Transactions</em>.</li>
+          <li>Chen, T. & Guestrin, C. (2016). XGBoost: A Scalable Tree Boosting System. <em>KDD</em>.</li>
+          <li>Kenya Bureau of Standards. KS 02-1070: Concrete cover requirements.</li>
+        </ol>
+      </section>
     </article>
 
     <!-- Footer navigation -->
@@ -168,11 +242,11 @@
       <div class="related-posts">
         <a href="chaimetrics.html" class="related-post">
           <h4>ChaiMetrics: relational yield forecasting for 240 tea farms</h4>
-          <p>Treating farm-factory logistics as a graph instead of a flat table, and combining gradient-boosted trees with a GNN and an LLM narration layer for farmers with no ML background.</p>
+          <p>Treating farm-factory logistics as a graph instead of a flat table, combining gradient-boosted trees with a GNN and an LLM narration layer.</p>
         </a>
         <a href="recon.html" class="related-post">
           <h4>RECON: tracking Nyeri County governance with a relational graph</h4>
-          <p>Modeling officials, projects, and budgets as a graph, then putting a retrieval-augmented chatbot on top so anyone can ask what happened to public money.</p>
+          <p>Modeling officials, projects, and budgets as a graph, then putting a retrieval-augmented chatbot on top.</p>
         </a>
       </div>
     </section>

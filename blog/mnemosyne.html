@@ -87,145 +87,142 @@
 
     <!-- Article content -->
     <article class="post-body">
-      <p class="lead">
-        Mnemosyne is the goddess of memory in Greek mythology, the mother of the nine Muses, the keeper of all that is known and remembered. It's also the name of a memory system I built for AI agents — one that scores what to remember using a graph neural network instead of similarity search alone.
-      </p>
+      <section id="overview">
+        <h2>Overview</h2>
+        <p class="lead">
+          Mnemosyne is a memory system for AI agents that scores what to remember using a graph neural network instead of similarity search alone. It solves the persistent memory problem: agents that don't just recall what you said, but understand what matters, what's related, and what can be forgotten.
+        </p>
+      </section>
 
-      <h2>Inspiration</h2>
-      <p>
-        From the competition brief, I was given a list of problems to choose from. I read through all of them.
-        Persistent memory was the one I kept coming back to — not because it looked easy, but because it felt
-        like the most honest problem on the list. Every other capability you might build into an agent runs
-        into the same wall eventually: the agent doesn't remember you. It doesn't know what you told it last
-        week, what you prefer, what you're working on, or what you already tried. You rebuild context from
-        scratch every session, and the agent stays a stranger no matter how many times you talk to it.
-      </p>
+      <section id="problem">
+        <h2>Problem</h2>
+        <ul>
+          <li><strong>Context limits:</strong> Appending full conversation history hits token limits fast and buries relevant context in noise.</li>
+          <li><strong>Rolling summaries lose specificity:</strong> Summaries discard details that matter for personalization (preferences, facts, procedures).</li>
+          <li><strong>Vector search misses relationships:</strong> Cosine similarity finds semantically similar memories but misses structural connections (temporal, associative, causal).</li>
+          <li><strong>Not all memories are equal:</strong> Behavioral rules, stable facts, preferences, and episodic memories have different lifespans and importance. Treating them as undifferentiated text loses signal.</li>
+        </ul>
+      </section>
 
-      <p>
-        I wanted to build something that solved that at a level deeper than storing a transcript and replaying
-        it — a system where memory has structure, weight, and intelligence, where the agent doesn't just recall
-        what you said, but understands what matters, what's related, and what can safely be forgotten.
-      </p>
+      <section id="architecture">
+        <h2>Architecture</h2>
+        <p>Three core components:</p>
 
-      <p>
-        The architectural idea came from an unexpected direction. I'd spent a lot of time watching how
-        platforms like Twitter build personalized timelines from a user's very first interaction, and what
-        struck me was that the recommendation engine isn't just matching content to stated preferences — it's
-        learning a graph of relationships between topics, accounts, and engagement patterns. The platform is
-        reasoning over a graph of behavior, not a flat list of likes.
-      </p>
+        <h3>1. Memory Encoder</h3>
+        <p>Each interaction turn encodes into a memory node with:</p>
+        <ul>
+          <li>Content embedding (SBERT for semantic richness)</li>
+          <li>Metadata: timestamp, speaker, topic tags</li>
+          <li>Memory type classification: <code>fact</code>, <code>preference</code>, <code>procedure</code>, <code>episodic</code></li>
+          <li>Source attribute: <code>USER</code>, <code>AGENT</code>, <code>SYSTEM</code> (critical—see <a href="#identity-bug">Identity Bug</a>)</li>
+        </ul>
 
-      <p>
-        That observation turned into a direct question: if an agent's memories are nodes, and semantic
-        similarity creates edges between them, could a graph neural network learn which memories actually
-        matter for a given query better than vector search alone? Mnemosyne was built to test that hypothesis.
-      </p>
+        <h3>2. Memory Graph</h3>
+        <p>Nodes connected via learned edges representing:</p>
+        <ul>
+          <li>Temporal proximity (when memories occurred)</li>
+          <li>Semantic similarity (embedding distance)</li>
+          <li>Associative links (entity co-occurrence, pronoun resolution)</li>
+          <li>Importance weights (based on user feedback signals)</li>
+        </ul>
 
-      <h2>What I Learned</h2>
-      <p>
-        <strong>Persistent memory in production is a largely unsolved problem.</strong> Before writing a line
-        of code I researched how memory is actually handled in AI applications today. Most systems either
-        append the full conversation history to every prompt — which hits context limits fast and buries what
-        matters in noise — or keep a rolling summary that loses specificity over time. Neither gives an agent
-        genuine long-term memory.
-      </p>
+        <h3>3. GNN Scorer (GraphSAGE)</h3>
+        <p>Given a query context, propagates activation through the graph to compute relevance scores:</p>
+        <ul>
+          <li>2-layer GraphSAGE with mean pooling</li>
+          <li>Node features: [content embedding, memory type one-hot, time decay feature]</li>
+          <li>Edge features: [temporal distance, semantic similarity, association strength]</li>
+          <li>Output: relevance score for ranking memories for LLM context injection</li>
+        </ul>
+      </section>
 
-      <p>
-        <strong>Not all memories are the same kind of thing.</strong> A behavioral rule ("always give concise
-        answers"), a stable fact ("the user is a software engineer"), a stated preference ("the user prefers
-        dark mode"), and a past episode ("the user asked about async IO last Tuesday") have different
-        lifespans, different importance, and different roles in how an agent should reason. Building that
-        taxonomy into the schema from day one, rather than treating all memories as undifferentiated text, was
-        crucial for the GNN to learn meaningful patterns.
-      </p>
+      <section id="identity-bug">
+        <h2>The Identity Bug That Quietly Broke Everything</h2>
+        <p>Early versions showed promising results in isolation, but degraded when integrated with the LLM agent. The agent forgot basic user facts after a few turns.</p>
 
-      <h2>System Architecture</h2>
-      <p>
-        Mnemosyne consists of three core components working in concert:
-      </p>
-      <ol>
-        <li><strong>Memory Encoder:</strong> Each interaction turn gets encoded into a memory node with attributes:
-            <ul>
-              <li>Content embedding (SBERT for semantic richness)</li>
-              <li>Metadata (timestamp, speaker, topic tags)</li>
-              <li>Memory type classification (fact, preference, procedure, episodic)</li>
-            </ul>
-        </li>
-        <li><strong>Memory Graph:</strong> Nodes are connected via learned edges representing:
-            <ul>
-              <li>Temporal proximity (when memories occurred)</li>
-              <li>Semantic similarity (content embedding distance)</li>
-              <li>Associative links (entity co-occurrence, pronoun resolution)</li>
-              <li>Importance weights (based on user feedback signals)</li>
-            </ul>
-        </li>
-        <li><strong>GNN Scorer:</strong> A GraphSAGE-based network that, given a query context, propagates
-            activation through the graph to compute a relevance score for each memory node. The architecture:
-            <ul>
-              <li>2-layer GraphSAGE with mean pooling</li>
-              <li>Node features: [content embedding, memory type one-hot, time decay feature]</li>
-              <li>Edge features: [temporal distance, semantic similarity, association strength]</li>
-              <li>Output: relevance score used to rank memories for injection into LLM context</li>
-            </ul>
-        </li>
-      </ol>
+        <h3>Root Cause</h3>
+        <ul>
+          <li>LLM-generated responses were encoded as new memory nodes</li>
+          <li>System didn't distinguish <code>USER</code>-provided facts from <code>AGENT</code>-generated content</li>
+          <li>Graph became cluttered with low-value "memories" (agent talking to itself)</li>
+          <li>GNN prioritized these self-generated memories—they were highly similar to recent context</li>
+        </ul>
 
-      <h2>The Identity Bug That Quietly Broke Everything</h2>
-      <p>
-        Early versions showed promising results in isolation, but when integrated with the LLM agent,
-        performance degraded mysteriously. The agent would forget basic user facts after just a few turns.
-        After days of debugging, I traced it to a subtle issue in how memory nodes were being updated:
-      </p>
-      <ul>
-        <li>When the LLM generated a response, that response was being encoded as a new memory node</li>
-        <li>However, the system wasn't distinguishing between <em>user-provided</em> facts and <em>agent-generated</em> content</li>
-        <li>Over time, the graph became cluttered with low-value "memories" that were just the agent talking to itself</li>
-        <li>The GNN scorer, trying to be helpful, started prioritizing these self-generated memories because they were highly similar to recent context</li>
-      </ul>
-      <p>
-        The fix was simple in retrospect but took too long to spot: adding a <em>source</em> attribute to each memory node
-        (USER, AGENT, SYSTEM) and modifying the GNN to deprioritize AGENT-source memories unless they contained
-        verified information. This dramatically improved long-term coherence.
-      </p>
+        <h3>Fix</h3>
+        <p>Added <code>source</code> attribute to each memory node and modified the GNN to deprioritize <code>AGENT</code>-source memories unless they contained verified information. Long-term coherence improved dramatically.</p>
 
-      <h2>Evaluation and Results</h2>
-      <p>
-        I tested Mnemosyne against three baselines in a simulated 50-turn conversation:
-      </p>
-      <ul>
-        <li><strong>Full History:</strong> Append all turns to prompt (context limit exceeded at turn 12)</li>
-        <li><strong>Rolling Summary:</strong> GPT-4 summary of last 5 turns (lost specific details after 20 turns)</li>
-        <li><strong>Vector Search:</strong> Top-k similar memories via cosine similarity (better, but missed relational connections)</li>
-        <li><strong>Mnemosyne (GNN):</strong> Maintained 89% fact retention at turn 50 vs 45% for vector search</li>
-      </ul>
-      <p>
-        More importantly, in ablation studies, removing the GNN and falling back to similarity search dropped
-        performance by 32% — proving that the graph structure was doing real work beyond simple embeddings.
-      </p>
+        <pre><code># Memory node schema (simplified)
+class MemoryNode:
+    content: str
+    embedding: np.ndarray
+    memory_type: Literal["fact", "preference", "procedure", "episodic"]
+    source: Literal["USER", "AGENT", "SYSTEM"]
+    timestamp: datetime
+    importance: float
+</code></pre>
+      </section>
 
-      <h2>What I'd Do Differently</h2>
-      <p>
-        Building this taught me humility about memory systems. If I were to rebuild Mnemosyne today:
-      </p>
-      <ol>
-        <li><strong>Start with a smaller, cleaner graph:</strong> I tried to capture too many relationship types early on.
-            A phased approach — temporal first, then semantic, then associative — would have been more stable.</li>
-        <li><strong>Implement memory consolidation:</strong> Human memory isn't just storage; we actively reorganize
-            during sleep. A nightly process to strengthen important connections and prune noise would improve long-term retention.</li>
-        <li><strong>Add uncertainty awareness:</strong> The GNN gives relevance scores, but we should also estimate
-            confidence in those scores. Low-confidence memories could be flagged for user verification rather than silently used.</li>
-      </ol>
-      <p>
-        Despite its flaws, Mnemosyne worked well enough to win awards in the hackathon series where I built it.
-        More importantly, it changed how I think about AI memory: not as a database to query, but as a dynamic
-        knowledge graph that evolves with each interaction.
-      </p>
+      <section id="evaluation">
+        <h2>Evaluation</h2>
+        <p>Tested against three baselines in a simulated 50-turn conversation:</p>
 
-      <p>
-        The full implementation is open source on <a href="https://github.com/Newton-Mogaka/mnemosyne" target="_blank" rel="noopener">GitHub</a>.
-        I hope it inspires others to look beyond vector databases when building AI systems that need to remember
-        what matters — not just what was said.
-      </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Method</th>
+              <th>Fact Retention @ Turn 50</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Full History (Append All)</td>
+              <td>—</td>
+              <td>Context limit exceeded at turn 12</td>
+            </tr>
+            <tr>
+              <td>Rolling Summary (Last 5 turns)</td>
+              <td>—</td>
+              <td>Lost specific details after 20 turns</td>
+            </tr>
+            <tr>
+              <td>Vector Search (Top-k Cosine)</td>
+              <td>45%</td>
+              <td>Missed relational connections</td>
+            </tr>
+            <tr>
+              <td><strong>Mnemosyne (GNN)</strong></td>
+              <td><strong>89%</strong></td>
+              <td>Maintained coherence across 50 turns</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Ablation Study</h3>
+        <p>Removing the GNN and falling back to similarity search dropped performance by 32%—proving the graph structure does real work beyond embeddings.</p>
+      </section>
+
+      <section id="lessons-learned">
+        <h2>Lessons Learned</h2>
+        <ol>
+          <li><strong>Start with a smaller, cleaner graph.</strong> Tried too many relationship types early. Phased approach—temporal first, then semantic, then associative—would be more stable.</li>
+          <li><strong>Implement memory consolidation.</strong> Human memory reorganizes during sleep. A nightly process to strengthen important connections and prune noise would improve long-term retention.</li>
+          <li><strong>Add uncertainty awareness.</strong> GNN gives relevance scores but should also estimate confidence. Low-confidence memories could be flagged for user verification rather than silently used.</li>
+        </ol>
+      </section>
+
+      <section id="getting-started">
+        <h2>Getting Started</h2>
+        <pre><code>git clone https://github.com/Newton-Mogaka/mnemosyne</code></pre>
+        <p>Repository structure:</p>
+        <ul>
+          <li><code>encoder/</code> — SBERT encoding and memory type classification</li>
+          <li><code>graph/</code> — Memory graph construction and edge learning</li>
+          <li><code>gnn/</code> — GraphSAGE scorer implementation (PyTorch Geometric)</li>
+          <li><code>agent/</code> — Example LLM agent integration</li>
+          <li><code>eval/</code> — Benchmark scripts for 50-turn conversation test</li>
+        </ul>
+      </section>
     </article>
 
     <!-- Footer navigation -->
@@ -250,11 +247,11 @@
       <div class="related-posts">
         <a href="chaimetrics.html" class="related-post">
           <h4>ChaiMetrics: relational yield forecasting for 240 tea farms</h4>
-          <p>Treating farm-factory logistics as a graph instead of a flat table, and combining gradient-boosted trees with a GNN and an LLM narration layer for farmers with no ML background.</p>
+          <p>Treating farm-factory logistics as a graph instead of a flat table, combining gradient-boosted trees with a GNN and an LLM narration layer.</p>
         </a>
         <a href="recon.html" class="related-post">
           <h4>RECON: tracking Nyeri County governance with a relational graph</h4>
-          <p>Modeling officials, projects, and budgets as a graph, then putting a retrieval-augmented chatbot on top so anyone can ask what happened to public money.</p>
+          <p>Modeling officials, projects, and budgets as a graph, then putting a retrieval-augmented chatbot on top.</p>
         </a>
       </div>
     </section>
