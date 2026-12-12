@@ -113,6 +113,15 @@ td.status{text-align:center;white-space:nowrap}
 @media(min-width:700px){#reader.toc-open #view{left:280px}}
 #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#000c;color:#fff;padding:8px 14px;border-radius:6px;display:none;z-index:60}
 
+/* Loading overlay */
+#loader{position:absolute;top:48px;bottom:0;left:0;right:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:#f4ecd8;z-index:10}
+#loader[hidden]{display:none}
+.loader-spinner{width:40px;height:40px;border:3px solid #d9ab74;border-top-color:#8a5a3a;border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader-text{font:14px Georgia,serif;color:#5a3a22}
+.loader-progress{width:200px;height:6px;background:#efe3c8;border-radius:3px;overflow:hidden}
+.loader-progress-bar{height:100%;background:linear-gradient(90deg,#8a5a3a,#d9ab74);border-radius:3px;width:0%;transition:width .2s}
+
 /* Keyboard help modal */
 #kbd-help{position:fixed;inset:0;z-index:100;background:#000c;display:none;align-items:center;justify-content:center}
 #kbd-help[open]{display:flex}
@@ -170,6 +179,11 @@ td.status{text-align:center;white-space:nowrap}
   </div>
   <div id="toc"></div>
   <div id="view"></div>
+  <div id="loader">
+    <div class="loader-spinner" aria-hidden="true"></div>
+    <div class="loader-text" id="loader-text">Loading book…</div>
+    <div class="loader-progress"><div class="loader-progress-bar" id="loader-bar"></div></div>
+  </div>
 </div>
 <div id="toast"></div>
 
@@ -684,9 +698,27 @@ async function openBook(b) {
   tocItems = []; $('#toc').innerHTML = '<p class="empty">Loading&hellip;</p>';
   $('#reader').classList.toggle('toc-open', innerWidth >= 700);
   document.body.style.overflow = 'hidden';
+  showLoader(true);
   try {
     if (b.file.toLowerCase().endsWith('.pdf')) await openPdf(b); else await openEpub(b);
   } catch (err) { console.error(err); $('#view').textContent = 'Could not open this book.'; }
+  finally { showLoader(false); }
+}
+
+function showLoader(show) {
+  const loader = $('#loader');
+  if (show) {
+    loader.hidden = false;
+    $('#loader-text').textContent = 'Loading book…';
+    $('#loader-bar').style.width = '0%';
+  } else {
+    loader.hidden = true;
+  }
+}
+
+function updateLoader(text, percent) {
+  $('#loader-text').textContent = text;
+  $('#loader-bar').style.width = Math.round(percent) + '%';
 }
 
 async function openEpub(b) {
@@ -694,17 +726,21 @@ async function openEpub(b) {
   let book, r;
 
   if (cached) {
-    // Use cached book and rendition
+    // Use cached book and rendition - instant open
     book = cached.book;
     r = cached.rendition;
     tocItems = cached.toc;
     showToc(tocItems, it => r.display(it.key));
-    // Re-render to the view element (may have been cleared)
     r.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+    updateLoader('Ready', 100);
   } else {
-    // Load fresh
+    // Load fresh with progressive rendering
+    updateLoader('Downloading book…', 10);
+
+    // Create book instance
     book = ePub(b.file, { openAs: 'epub' });
     r = book.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+
     const base = h => String(h || '').split('#')[0];
     const upd = l => {
       if (l && l.start && book.locations.length())
@@ -716,7 +752,10 @@ async function openEpub(b) {
       const i = tocItems.findIndex(t => t.key && (base(t.key).endsWith(h) || h.endsWith(base(t.key))));
       if (i >= 0) markToc(i);
     };
-    await new Promise((resolve, reject) => {
+
+    // Load navigation (TOC) first - fast
+    updateLoader('Loading table of contents…', 30);
+    await new Promise((resolve) => {
       book.loaded.navigation.then(nav => {
         const flat = [];
         const walk = (a, d) => (a || []).forEach(t => {
@@ -730,29 +769,68 @@ async function openEpub(b) {
         resolve();
       }).catch(() => { showToc([]); resolve(); });
     });
-    // Wait for locations to be generated
-    await book.ready.then(() => book.locations.generate(1200)).catch(() => {});
+
+    // Display first page immediately (progressive render)
+    updateLoader('Rendering first page…', 50);
+    const key = 'pos:' + b.file;
+    await r.display(store.get(key) || undefined);
+
+    // Start background location generation (non-blocking, reduced count for speed)
+    updateLoader('Preparing navigation…', 70);
+    book.ready.then(() => book.locations.generate(400)).catch(() => {}); // Reduced from 1200 to 400
+
+    // Preload adjacent pages in background
+    preloadEpubPages(r, 1); // Preload next page
+
     // Cache the book, rendition, and TOC
-    cacheSet(epubCache, b.file, { book, rendition: r, toc: tocItems, locationsReady: true });
+    cacheSet(epubCache, b.file, { book, rendition: r, toc: tocItems, locationsReady: false });
+    updateLoader('Ready', 100);
   }
 
   const key = 'pos:' + b.file;
-  await r.display(store.get(key) || undefined);
-  r.on('relocated', l => { store.set(key, l.start.cfi);
+  r.on('relocated', l => {
+    store.set(key, l.start.cfi);
     if (book.locations.length()) store.set('pct:' + b.file, Math.round(book.locations.percentageFromCfi(l.start.cfi) * 100));
     const base = h => String(h || '').split('#')[0];
     const h = base(l.start.href);
     const i = tocItems.findIndex(t => t.key && (base(t.key).endsWith(h) || h.endsWith(base(t.key))));
     if (i >= 0) markToc(i);
+
+    // Preload next/prev pages when page changes
+    preloadEpubPages(r, 1);
+    preloadEpubPages(r, -1);
   });
-  go = d => d > 0 ? r.next() : r.prev();
+
+  go = d => {
+    const result = d > 0 ? r.next() : r.prev();
+    // Preload further pages after navigation
+    setTimeout(() => { preloadEpubPages(r, d); preloadEpubPages(r, d * 2); }, 100);
+    return result;
+  };
+
   relayout = () => r.resize();
   cleanup = () => {
-    // Don't destroy cached book - keep in cache
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
   const removeNav = enablePageNavigation($('#view'), go);
   window._scrollRemove = removeNav;
+}
+
+// Preload EPUB pages in background
+function preloadEpubPages(rendition, direction) {
+  try {
+    // Use rendition's internal methods to preload
+    if (rendition && rendition.manager) {
+      const current = rendition.currentLocation();
+      if (current && current.start) {
+        // Trigger prefetch for adjacent pages
+        const next = direction > 0 ? rendition.next() : rendition.prev();
+        // The act of calling next/prev queues the page for rendering
+      }
+    }
+  } catch (e) {
+    // Silently ignore preload failures
+  }
 }
 
 async function pdfToc(doc) {
@@ -779,25 +857,54 @@ async function openPdf(b) {
   let doc;
 
   if (cached) {
+    // Use cached doc - instant open
     doc = cached.doc;
     tocItems = cached.toc;
-    showToc(tocItems, it => { if (it.key) { n = it.key; draw(); } });
+    updateLoader('Ready', 100);
   } else {
-    doc = await pdfjsLib.getDocument(b.file).promise;
+    // Load fresh with progressive rendering
+    updateLoader('Downloading PDF…', 10);
+
+    // Use streaming load for faster first page
+    const loadingTask = pdfjsLib.getDocument({
+      url: b.file,
+      verbosity: 0,
+      disableRange: false,
+      disableStream: false
+    });
+
+    // Show progress during download
+    loadingTask.onProgress = (progress) => {
+      if (progress.loaded && progress.total) {
+        const percent = 10 + Math.round((progress.loaded / progress.total) * 40);
+        updateLoader(`Downloading PDF… ${Math.round((progress.loaded / progress.total) * 100)}%`, percent);
+      }
+    };
+
+    doc = await loadingTask.promise;
+    updateLoader('Loading table of contents…', 55);
+
     const toc = await pdfToc(doc).catch(() => []);
     tocItems = toc;
     showToc(toc, it => { if (it.key) { n = it.key; draw(); } });
     cacheSet(pdfCache, b.file, { doc, numPages: doc.numPages, toc });
+    updateLoader('Rendering first page…', 70);
   }
 
   const key = 'pos:' + b.file, view = $('#view');
   let n = Math.min(doc.numPages, +store.get(key) || 1);
   const canvas = document.createElement('canvas'); view.appendChild(canvas);
+
+  // Preload next page canvas in background
+  let nextCanvas = null;
+  let prevCanvas = null;
+
   const markPdf = () => {
     let idx = -1;
     tocItems.forEach((t, i) => { if (t.key && t.key <= n) idx = i; });
     if (idx >= 0) markToc(idx);
   };
+
   const draw = async () => {
     const p = await doc.getPage(n), dpr = devicePixelRatio || 1;
     const base = p.getViewport({ scale: 1 });
@@ -809,17 +916,49 @@ async function openPdf(b) {
     view.scrollTop = 0;
     store.set(key, n); store.set('pct:' + b.file, Math.round(n / doc.numPages * 100));
     markPdf();
+    updateLoader('Ready', 100);
+
+    // Preload adjacent pages in background
+    preloadPdfPages(doc, n, canvas.width, canvas.height, dpr, view.clientWidth);
   };
-  go = d => { n = Math.max(1, Math.min(doc.numPages, n + d)); draw(); };
+
+  go = d => {
+    n = Math.max(1, Math.min(doc.numPages, n + d));
+    draw();
+    // Preload further pages after navigation
+    setTimeout(() => preloadPdfPages(doc, n + d, canvas.width, canvas.height, dpr, view.clientWidth), 100);
+    setTimeout(() => preloadPdfPages(doc, n + d * 2, canvas.width, canvas.height, dpr, view.clientWidth), 200);
+  };
+
   relayout = () => draw();
   cleanup = () => {
-    // Don't destroy cached doc - keep in cache
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
+
   await draw();
   markPdf();
   const removeNav = enablePageNavigation(view, go);
   window._scrollRemove = removeNav;
+}
+
+// Preload PDF pages in background
+function preloadPdfPages(doc, pageNum, canvasWidth, canvasHeight, dpr, viewWidth) {
+  if (pageNum < 1 || pageNum > doc.numPages) return;
+
+  // Skip if it's the current page
+  const key = 'pos:' + (doc.loadingParams?.url || '');
+  const currentPage = +store.get(key) || 1;
+  if (pageNum === currentPage) return;
+
+  // Render to offscreen canvas (don't display)
+  doc.getPage(pageNum).then(page => {
+    const base = page.getViewport({ scale: 1 });
+    const v = page.getViewport({ scale: Math.min(viewWidth / base.width, 1.6) * dpr });
+    const offscreenCanvas = document.createElement('canvas');
+    offscreenCanvas.width = v.width;
+    offscreenCanvas.height = v.height;
+    page.render({ canvasContext: offscreenCanvas.getContext('2d'), viewport: v });
+  }).catch(() => {});
 }
 
 function closeReader() {
@@ -827,6 +966,7 @@ function closeReader() {
   if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   $('#view').innerHTML = ''; $('#reader').hidden = true;
   document.body.style.overflow = '';
+  showLoader(false);
   render();   // refresh progress badges
 }
 $('#close').onclick = closeReader;
