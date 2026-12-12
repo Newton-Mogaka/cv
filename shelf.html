@@ -98,7 +98,7 @@ td.status{text-align:center;white-space:nowrap}
   background:linear-gradient(#6b4428,#4a2d19);color:#f3e9d2}
 #bar button{background:#0003;color:inherit;border:1px solid #fff3;border-radius:4px;font-size:18px;padding:4px 12px;cursor:pointer}
 #ttl{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-#view{position:absolute;top:48px;bottom:0;left:0;right:0;overflow:auto;text-align:center}
+#view{position:absolute;top:48px;bottom:0;left:0;right:0;overflow:auto;text-align:center;-webkit-overflow-scrolling:touch}
 #view canvas{max-width:100%}
 #view{transition:left .2s}
 #toc{position:absolute;top:48px;bottom:0;left:0;width:280px;max-width:85%;z-index:3;overflow:auto;
@@ -184,6 +184,7 @@ td.status{text-align:center;white-space:nowrap}
     <div class="kbd-row"><span>Reader</span><span><kbd class="kbd-key">←</kbd> / <kbd class="kbd-key">→</kbd> — Prev / Next page</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">Esc</kbd> — Close reader / Close modal</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">?</kbd> — Show this help</span></div>
+    <div class="kbd-row"><span>Mobile</span><span>Swipe up — Next page | Swipe down — Previous page</span></div>
   </div>
 </dialog>
 
@@ -223,8 +224,66 @@ function enableScrollNavigation(viewer, goFn) {
       ticking = false;
     });
   }
-  viewer.addEventListener('scroll', onScroll);
+  viewer.addEventListener('scroll', onScroll, { passive: true });
   return () => viewer.removeEventListener('scroll', onScroll);
+}
+
+// Touch swipe navigation for mobile: swipe up = next page, swipe down = previous page
+function enableTouchNavigation(viewer, goFn) {
+  let touchStartY = 0;
+  let touchStartX = 0;
+  let touchStartTime = 0;
+  const MIN_SWIPE_DISTANCE = 50; // minimum vertical distance for a swipe
+  const MAX_HORIZONTAL_DRIFT = 80; // maximum horizontal movement to still count as vertical swipe
+  const MAX_SWIPE_TIME = 500; // maximum time for a swipe gesture (ms)
+
+  function onTouchStart(e) {
+    const touch = e.touches[0];
+    touchStartY = touch.clientY;
+    touchStartX = touch.clientX;
+    touchStartTime = Date.now();
+  }
+
+  function onTouchEnd(e) {
+    if (touchStartY === 0) return;
+    const touch = e.changedTouches[0];
+    const deltaY = touchStartY - touch.clientY; // negative = swipe down, positive = swipe up
+    const deltaX = Math.abs(touchStartX - touch.clientX);
+    const deltaTime = Date.now() - touchStartTime;
+
+    // Check if it's a valid vertical swipe
+    if (deltaTime <= MAX_SWIPE_TIME &&
+        Math.abs(deltaY) >= MIN_SWIPE_DISTANCE &&
+        deltaX <= MAX_HORIZONTAL_DRIFT) {
+      if (deltaY > 0) {
+        // Swipe up -> next page
+        goFn(1);
+      } else {
+        // Swipe down -> previous page
+        goFn(-1);
+      }
+    }
+    touchStartY = 0;
+  }
+
+  // Use passive listeners for better scroll performance
+  viewer.addEventListener('touchstart', onTouchStart, { passive: true });
+  viewer.addEventListener('touchend', onTouchEnd, { passive: true });
+
+  return () => {
+    viewer.removeEventListener('touchstart', onTouchStart);
+    viewer.removeEventListener('touchend', onTouchEnd);
+  };
+}
+
+// Combined scroll + touch navigation for mobile-friendly page turning
+function enablePageNavigation(viewer, goFn) {
+  const removeScroll = enableScrollNavigation(viewer, goFn);
+  const removeTouch = enableTouchNavigation(viewer, goFn);
+  return () => {
+    removeScroll();
+    removeTouch();
+  };
 }
 
 fetch('books.json', { cache: 'no-cache' })
@@ -628,8 +687,8 @@ async function openEpub(b) {
     book.destroy();
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
-  const removeScroll = enableScrollNavigation($('#view'), go);
-  window._scrollRemove = removeScroll;
+  const removeNav = enablePageNavigation($('#view'), go);
+  window._scrollRemove = removeNav;
 }
 
 async function pdfToc(doc) {
@@ -684,8 +743,8 @@ async function openPdf(b) {
     markPdf();
   }).catch(() => showToc([]));
   await draw();
-  const removeScroll = enableScrollNavigation(view, go);
-  window._scrollRemove = removeScroll;
+  const removeNav = enablePageNavigation(view, go);
+  window._scrollRemove = removeNav;
 }
 
 function closeReader() {
