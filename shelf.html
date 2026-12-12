@@ -873,22 +873,26 @@ async function openEpub(b) {
   const view = $('#view');
   const key = 'pos:' + b.file;
 
+  // Responsive: continuous scroll on desktop (>=700px), paginated on mobile
+  const isMobile = innerWidth < 700;
+  const flowMode = isMobile ? 'paginated' : 'scrolled-doc';
+
   if (cached) {
     // Use cached book and rendition - instant open
     book = cached.book;
     r = cached.rendition;
     tocItems = cached.toc;
     showToc(tocItems, it => r.display(it.key));
-    // Re-render in scrolled mode
-    r.renderTo('view', { width: '100%', height: '100%', flow: 'scrolled-doc', spread: 'none' });
+    // Re-render in appropriate mode
+    r.renderTo('view', { width: '100%', height: '100%', flow: flowMode, spread: 'none' });
     updateLoader('Ready', 100);
   } else {
     // Load fresh with progressive rendering
     updateLoader('Downloading book…', 10);
 
-    // Create book instance with scrolled-doc flow for continuous scrolling
+    // Create book instance with responsive flow
     book = ePub(b.file, { openAs: 'epub' });
-    r = book.renderTo('view', { width: '100%', height: '100%', flow: 'scrolled-doc', spread: 'none' });
+    r = book.renderTo('view', { width: '100%', height: '100%', flow: flowMode, spread: 'none' });
 
     const base = h => String(h || '').split('#')[0];
     const mark = l => {
@@ -924,29 +928,40 @@ async function openEpub(b) {
     book.ready.then(() => book.locations.generate(400)).catch(() => {});
 
     // Cache the book, rendition, and TOC
-    cacheSet(epubCache, b.file, { book, rendition: r, toc: tocItems, locationsReady: false });
+    cacheSet(epubCache, b.file, { book, rendition: r, toc: tocItems, locationsReady: false, flowMode });
     updateLoader('Ready', 100);
   }
 
-  // Track scroll position for progress
-  let scrollTrackTimeout = null;
-  function updateProgressFromScroll() {
-    const { scrollTop, scrollHeight, clientHeight } = view;
-    const progress = scrollHeight > clientHeight ? scrollTop / (scrollHeight - clientHeight) : 0;
-    store.set(key, progress); // Save scroll progress (0-1)
-    store.set('pct:' + b.file, Math.round(progress * 100));
+  if (isMobile) {
+    // Mobile: paginated mode - use original page navigation
+    go = d => d > 0 ? r.next() : r.prev();
+    relayout = () => r.resize();
+    cleanup = () => {
+      if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
+    };
+    const removeNav = enablePageNavigation($('#view'), go);
+    window._scrollRemove = removeNav;
+  } else {
+    // Desktop: continuous scroll mode
+    // Track scroll position for progress
+    let scrollTrackTimeout = null;
+    function updateProgressFromScroll() {
+      const { scrollTop, scrollHeight, clientHeight } = view;
+      const progress = scrollHeight > clientHeight ? scrollTop / (scrollHeight - clientHeight) : 0;
+      store.set(key, progress); // Save scroll progress (0-1)
+      store.set('pct:' + b.file, Math.round(progress * 100));
 
-    // Update TOC highlight based on visible headings
-    updateTocFromScroll();
-  }
+      // Update TOC highlight based on visible headings
+      updateTocFromScroll();
+    }
 
-  function updateTocFromScroll() {
-    // Find headings in the rendered content
-    const headings = view.querySelectorAll('h1, h2, h3, h4, h5, h6, [id]');
-    let bestMatch = -1;
-    const viewRect = view.getBoundingClientRect();
-    headings.forEach((heading, idx) => {
-      const rect = heading.getBoundingClientRect();
+    function updateTocFromScroll() {
+      // Find headings in the rendered content
+      const headings = view.querySelectorAll('h1, h2, h3, h4, h5, h6, [id]');
+      let bestMatch = -1;
+      const viewRect = view.getBoundingClientRect();
+      headings.forEach((heading, idx) => {
+        const rect = heading.getBoundingClientRect();
       if (rect.top >= viewRect.top && rect.top < viewRect.bottom) {
         // Find matching TOC item
         const id = heading.id;
@@ -1045,6 +1060,9 @@ async function openPdf(b) {
   const view = $('#view');
   const key = 'pos:' + b.file;
 
+  // Responsive: continuous scroll on desktop (>=700px), paginated on mobile
+  const isMobile = innerWidth < 700;
+
   if (cached) {
     // Use cached doc - instant open
     doc = cached.doc;
@@ -1076,62 +1094,157 @@ async function openPdf(b) {
     const toc = await pdfToc(doc).catch(() => []);
     tocItems = toc;
     showToc(toc, it => { if (it.key) { /* will scroll to page */ } });
-    cacheSet(pdfCache, b.file, { doc, numPages: doc.numPages, toc });
+    cacheSet(pdfCache, b.file, { doc, numPages: doc.numPages, toc, isMobile });
     updateLoader('Rendering pages…', 70);
   }
 
-  // Clear view and prepare for continuous rendering
-  view.innerHTML = '';
-  view.style.display = 'flex';
-  view.style.flexDirection = 'column';
-  view.style.alignItems = 'center';
-  view.style.gap = '8px';
-  view.style.padding = '20px 0';
+  if (isMobile) {
+    // Mobile: paginated mode (single page at a time)
+    view.innerHTML = '';
+    view.style.display = '';
+    view.style.flexDirection = '';
+    view.style.alignItems = '';
+    view.style.gap = '';
+    view.style.padding = '';
+    view.style.textAlign = 'center';
 
-  const dpr = devicePixelRatio || 1;
-  const scale = Math.min(view.clientWidth / 800, 1.5) * dpr; // Base scale
-  const canvases = [];
+    let n = Math.min(doc.numPages, +store.get(key) || 1);
+    const canvas = document.createElement('canvas'); view.appendChild(canvas);
 
-  // Render all pages to canvases
-  updateLoader('Rendering pages…', 70);
-  for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
-    const page = await doc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 1 });
-    const scaledViewport = page.getViewport({ scale: scale / dpr });
+    const markPdf = () => {
+      let idx = -1;
+      tocItems.forEach((t, i) => { if (t.key && t.key <= n) idx = i; });
+      if (idx >= 0) markToc(idx);
+    };
 
-    const canvas = document.createElement('canvas');
-    canvas.width = scaledViewport.width;
-    canvas.height = scaledViewport.height;
-    canvas.style.width = scaledViewport.width / dpr + 'px';
-    canvas.style.height = scaledViewport.height / dpr + 'px';
-    canvas.style.maxWidth = '100%';
-    canvas.dataset.pageNum = pageNum;
-    view.appendChild(canvas);
-    canvases.push({ canvas, pageNum, page, viewport: scaledViewport });
+    const draw = async () => {
+      const p = await doc.getPage(n), dpr = devicePixelRatio || 1;
+      const base = p.getViewport({ scale: 1 });
+      const v = p.getViewport({ scale: Math.min(view.clientWidth / base.width, 1.6) * dpr });
+      canvas.width = v.width; canvas.height = v.height;
+      canvas.style.width = v.width / dpr + 'px';
+      canvas.style.maxWidth = '100%';
+      await p.render({ canvasContext: canvas.getContext('2d'), viewport: v }).promise;
+      $('#pos').textContent = n + ' / ' + doc.numPages;
+      view.scrollTop = 0;
+      store.set(key, n); store.set('pct:' + b.file, Math.round(n / doc.numPages * 100));
+      markPdf();
+      updateLoader('Ready', 100);
+    };
 
-    // Update progress
-    if (pageNum % 5 === 0 || pageNum === doc.numPages) {
-      updateLoader(`Rendering pages… ${Math.round(pageNum / doc.numPages * 30) + 70}%`, 70 + Math.round(pageNum / doc.numPages * 30));
+    go = d => { n = Math.max(1, Math.min(doc.numPages, n + d)); draw(); };
+    relayout = () => draw();
+    cleanup = () => {
+      if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
+    };
+    await draw();
+    markPdf();
+    const removeNav = enablePageNavigation(view, go);
+    window._scrollRemove = removeNav;
+  } else {
+    // Desktop: continuous scroll mode
+    view.innerHTML = '';
+    view.style.display = 'flex';
+    view.style.flexDirection = 'column';
+    view.style.alignItems = 'center';
+    view.style.gap = '8px';
+    view.style.padding = '20px 0';
+
+    const dpr = devicePixelRatio || 1;
+    const scale = Math.min(view.clientWidth / 800, 1.5) * dpr;
+    const canvases = [];
+
+    updateLoader('Rendering pages…', 70);
+    for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
+      const page = await doc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1 });
+      const scaledViewport = page.getViewport({ scale: scale / dpr });
+
+      const canvas = document.createElement('canvas');
+      canvas.width = scaledViewport.width;
+      canvas.height = scaledViewport.height;
+      canvas.style.width = scaledViewport.width / dpr + 'px';
+      canvas.style.height = scaledViewport.height / dpr + 'px';
+      canvas.style.maxWidth = '100%';
+      canvas.dataset.pageNum = pageNum;
+      view.appendChild(canvas);
+      canvases.push({ canvas, pageNum, page, viewport: scaledViewport });
+
+      if (pageNum % 5 === 0 || pageNum === doc.numPages) {
+        updateLoader(`Rendering pages… ${Math.round(pageNum / doc.numPages * 30) + 70}%`, 70 + Math.round(pageNum / doc.numPages * 30));
+      }
     }
-  }
 
-  // Render all pages (can be done in batches for large docs)
-  const RENDER_BATCH = 3;
-  for (let i = 0; i < canvases.length; i += RENDER_BATCH) {
-    await Promise.all(
-      canvases.slice(i, i + RENDER_BATCH).map(({ canvas, page, viewport }) =>
-        page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
-      )
-    );
-  }
+    const RENDER_BATCH = 3;
+    for (let i = 0; i < canvases.length; i += RENDER_BATCH) {
+      await Promise.all(
+        canvases.slice(i, i + RENDER_BATCH).map(({ canvas, page, viewport }) =>
+          page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+        )
+      );
+    }
 
-  // Restore scroll position
-  const savedProgress = +store.get(key) || 0;
-  if (savedProgress > 0) {
-    requestAnimationFrame(() => {
-      const targetScroll = (view.scrollHeight - view.clientHeight) * savedProgress;
-      view.scrollTop = targetScroll;
-    });
+    const savedProgress = +store.get(key) || 0;
+    if (savedProgress > 0) {
+      requestAnimationFrame(() => {
+        const targetScroll = (view.scrollHeight - view.clientHeight) * savedProgress;
+        view.scrollTop = targetScroll;
+      });
+    }
+
+    let scrollTrackTimeout = null;
+    function updateProgressFromScroll() {
+      const { scrollTop, scrollHeight, clientHeight } = view;
+      const progress = scrollHeight > clientHeight ? scrollTop / (scrollHeight - clientHeight) : 0;
+      store.set(key, progress);
+      store.set('pct:' + b.file, Math.round(progress * 100));
+      const currentPage = Math.min(doc.numPages, Math.max(1, Math.round(progress * doc.numPages)));
+      $('#pos').textContent = currentPage + ' / ' + doc.numPages;
+      updatePdfTocFromScroll();
+    }
+
+    function updatePdfTocFromScroll() {
+      const viewRect = view.getBoundingClientRect();
+      let bestPage = 1;
+      canvases.forEach(({ canvas, pageNum }) => {
+        const rect = canvas.getBoundingClientRect();
+        if (rect.top >= viewRect.top && rect.top < viewRect.bottom) {
+          bestPage = pageNum;
+        }
+      });
+      const matchIdx = tocItems.findIndex(t => t.key && t.key <= bestPage);
+      if (matchIdx >= 0) markToc(matchIdx);
+    }
+
+    view.addEventListener('scroll', () => {
+      if (scrollTrackTimeout) return;
+      scrollTrackTimeout = setTimeout(() => {
+        updateProgressFromScroll();
+        scrollTrackTimeout = null;
+      }, 100);
+    }, { passive: true });
+
+    $('#pos').textContent = '1 / ' + doc.numPages;
+    updateLoader('Ready', 100);
+
+    go = d => {
+      const scrollAmount = view.clientHeight * 0.9 * d;
+      view.scrollBy({ top: scrollAmount, behavior: 'smooth' });
+    };
+
+    relayout = () => updateProgressFromScroll();
+    cleanup = () => {
+      view.removeEventListener('scroll', updateProgressFromScroll);
+      view.style.display = '';
+      view.style.flexDirection = '';
+      view.style.alignItems = '';
+      view.style.gap = '';
+      view.style.padding = '';
+      if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
+    };
+    window._scrollRemove = () => {};
+  }
+}
   }
 
   // Track scroll for progress
