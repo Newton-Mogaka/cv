@@ -180,8 +180,8 @@ td.status{text-align:center;white-space:nowrap}
 <div id="reader" hidden>
   <div id="bar">
     <button id="tocbtn" aria-label="Contents" title="Contents">&#9776;</button>
-    <button id="prev" aria-label="Previous">&lsaquo;</button>
-    <button id="next" aria-label="Next">&rsaquo;</button>
+    <button id="prev" aria-label="Scroll up" title="Scroll up (Page Up)">&uarr;</button>
+    <button id="next" aria-label="Scroll down" title="Scroll down (Page Down)">&darr;</button>
     <span id="ttl"></span><span id="pos"></span>
     <button id="close" aria-label="Close">&times;</button>
   </div>
@@ -203,10 +203,12 @@ td.status{text-align:center;white-space:nowrap}
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">Enter</kbd> — Open book</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">g</kbd> <kbd class="kbd-key">s</kbd> — Shelf view | <kbd class="kbd-key">g</kbd> <kbd class="kbd-key">t</kbd> — Table view</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">/</kbd> — Focus search</span></div>
-    <div class="kbd-row"><span>Reader</span><span><kbd class="kbd-key">←</kbd> / <kbd class="kbd-key">→</kbd> — Prev / Next page</span></div>
+    <div class="kbd-row"><span>Reader</span><span><kbd class="kbd-key">↑</kbd> / <kbd class="kbd-key">↓</kbd> — Scroll up / down</span></div>
+    <div class="kbd-row"><span></span><span><kbd class="kbd-key">PgUp</kbd> / <kbd class="kbd-key">PgDn</kbd> — Page up / down</span></div>
+    <div class="kbd-row"><span></span><span><kbd class="kbd-key">Home</kbd> / <kbd class="kbd-key">End</kbd> — Start / End of book</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">Esc</kbd> — Close reader / Close modal</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">?</kbd> — Show this help</span></div>
-    <div class="kbd-row"><span>Mobile</span><span>Swipe up — Next page | Swipe down — Previous page</span></div>
+    <div class="kbd-row"><span>Mobile</span><span>Swipe up/down — Scroll continuously</span></div>
   </div>
 </dialog>
 
@@ -773,8 +775,24 @@ addEventListener('keydown', e => {
 
   // Reader shortcuts
   if (!$('#reader').hidden) {
-    if (e.key === 'ArrowRight') go(1);
-    else if (e.key === 'ArrowLeft') go(-1);
+    if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+      e.preventDefault();
+      if (e.key === 'PageDown' || e.key === ' ') go(1);
+      else $('#view').scrollBy({ top: 100, behavior: 'smooth' });
+    }
+    else if (e.key === 'ArrowUp' || e.key === 'PageUp' || e.key === 'Shift') {
+      e.preventDefault();
+      if (e.key === 'PageUp') go(-1);
+      else $('#view').scrollBy({ top: -100, behavior: 'smooth' });
+    }
+    else if (e.key === 'Home') {
+      e.preventDefault();
+      $('#view').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    else if (e.key === 'End') {
+      e.preventDefault();
+      $('#view').scrollTo({ top: $('#view').scrollHeight, behavior: 'smooth' });
+    }
     else if (e.key === 'Escape') closeReader();
   }
 });
@@ -852,6 +870,8 @@ function updateLoader(text, percent) {
 async function openEpub(b) {
   const cached = cacheGet(epubCache, b.file);
   let book, r;
+  const view = $('#view');
+  const key = 'pos:' + b.file;
 
   if (cached) {
     // Use cached book and rendition - instant open
@@ -859,21 +879,18 @@ async function openEpub(b) {
     r = cached.rendition;
     tocItems = cached.toc;
     showToc(tocItems, it => r.display(it.key));
-    r.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+    // Re-render in scrolled mode
+    r.renderTo('view', { width: '100%', height: '100%', flow: 'scrolled-doc', spread: 'none' });
     updateLoader('Ready', 100);
   } else {
     // Load fresh with progressive rendering
     updateLoader('Downloading book…', 10);
 
-    // Create book instance
+    // Create book instance with scrolled-doc flow for continuous scrolling
     book = ePub(b.file, { openAs: 'epub' });
-    r = book.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+    r = book.renderTo('view', { width: '100%', height: '100%', flow: 'scrolled-doc', spread: 'none' });
 
     const base = h => String(h || '').split('#')[0];
-    const upd = l => {
-      if (l && l.start && book.locations.length())
-        store.set('pct:' + b.file, Math.round(book.locations.percentageFromCfi(l.start.cfi) * 100));
-    };
     const mark = l => {
       if (!l || !l.start) return;
       const h = base(l.start.href);
@@ -898,24 +915,70 @@ async function openEpub(b) {
       }).catch(() => { showToc([]); resolve(); });
     });
 
-    // Display first page immediately (progressive render)
-    updateLoader('Rendering first page…', 50);
-    const key = 'pos:' + b.file;
+    // Display at saved position
+    updateLoader('Rendering content…', 50);
     await r.display(store.get(key) || undefined);
 
     // Start background location generation (non-blocking, reduced count for speed)
     updateLoader('Preparing navigation…', 70);
-    book.ready.then(() => book.locations.generate(400)).catch(() => {}); // Reduced from 1200 to 400
-
-    // Preload adjacent pages in background
-    preloadEpubPages(r, 1); // Preload next page
+    book.ready.then(() => book.locations.generate(400)).catch(() => {});
 
     // Cache the book, rendition, and TOC
     cacheSet(epubCache, b.file, { book, rendition: r, toc: tocItems, locationsReady: false });
     updateLoader('Ready', 100);
   }
 
-  const key = 'pos:' + b.file;
+  // Track scroll position for progress
+  let scrollTrackTimeout = null;
+  function updateProgressFromScroll() {
+    const { scrollTop, scrollHeight, clientHeight } = view;
+    const progress = scrollHeight > clientHeight ? scrollTop / (scrollHeight - clientHeight) : 0;
+    store.set(key, progress); // Save scroll progress (0-1)
+    store.set('pct:' + b.file, Math.round(progress * 100));
+
+    // Update TOC highlight based on visible headings
+    updateTocFromScroll();
+  }
+
+  function updateTocFromScroll() {
+    // Find headings in the rendered content
+    const headings = view.querySelectorAll('h1, h2, h3, h4, h5, h6, [id]');
+    let bestMatch = -1;
+    const viewRect = view.getBoundingClientRect();
+    headings.forEach((heading, idx) => {
+      const rect = heading.getBoundingClientRect();
+      if (rect.top >= viewRect.top && rect.top < viewRect.bottom) {
+        // Find matching TOC item
+        const id = heading.id;
+        if (id) {
+          const matchIdx = tocItems.findIndex(t => t.key && t.key.includes(id));
+          if (matchIdx >= 0) bestMatch = matchIdx;
+        }
+      }
+    });
+    if (bestMatch >= 0) markToc(bestMatch);
+  }
+
+  // Listen to scroll for progress tracking (throttled)
+  view.addEventListener('scroll', () => {
+    if (scrollTrackTimeout) return;
+    scrollTrackTimeout = setTimeout(() => {
+      updateProgressFromScroll();
+      scrollTrackTimeout = null;
+    }, 100);
+  }, { passive: true });
+
+  // Restore scroll position
+  const savedProgress = +store.get(key) || 0;
+  if (savedProgress > 0) {
+    // Wait for render then scroll
+    requestAnimationFrame(() => {
+      const targetScroll = (view.scrollHeight - view.clientHeight) * savedProgress;
+      view.scrollTop = targetScroll;
+    });
+  }
+
+  // Update TOC on relocation (TOC clicks)
   r.on('relocated', l => {
     store.set(key, l.start.cfi);
     if (book.locations.length()) store.set('pct:' + b.file, Math.round(book.locations.percentageFromCfi(l.start.cfi) * 100));
@@ -923,25 +986,21 @@ async function openEpub(b) {
     const h = base(l.start.href);
     const i = tocItems.findIndex(t => t.key && (base(t.key).endsWith(h) || h.endsWith(base(t.key))));
     if (i >= 0) markToc(i);
-
-    // Preload next/prev pages when page changes
-    preloadEpubPages(r, 1);
-    preloadEpubPages(r, -1);
   });
 
+  // For continuous scroll, go() scrolls by viewport
   go = d => {
-    const result = d > 0 ? r.next() : r.prev();
-    // Preload further pages after navigation
-    setTimeout(() => { preloadEpubPages(r, d); preloadEpubPages(r, d * 2); }, 100);
-    return result;
+    const scrollAmount = view.clientHeight * 0.9 * d;
+    view.scrollBy({ top: scrollAmount, behavior: 'smooth' });
   };
 
   relayout = () => r.resize();
   cleanup = () => {
+    view.removeEventListener('scroll', updateProgressFromScroll);
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
-  const removeNav = enablePageNavigation($('#view'), go);
-  window._scrollRemove = removeNav;
+  // No need for enablePageNavigation - native scrolling works
+  window._scrollRemove = () => {};
 }
 
 // Preload EPUB pages in background
@@ -983,6 +1042,8 @@ async function pdfToc(doc) {
 async function openPdf(b) {
   const cached = cacheGet(pdfCache, b.file);
   let doc;
+  const view = $('#view');
+  const key = 'pos:' + b.file;
 
   if (cached) {
     // Use cached doc - instant open
@@ -1014,59 +1075,129 @@ async function openPdf(b) {
 
     const toc = await pdfToc(doc).catch(() => []);
     tocItems = toc;
-    showToc(toc, it => { if (it.key) { n = it.key; draw(); } });
+    showToc(toc, it => { if (it.key) { /* will scroll to page */ } });
     cacheSet(pdfCache, b.file, { doc, numPages: doc.numPages, toc });
-    updateLoader('Rendering first page…', 70);
+    updateLoader('Rendering pages…', 70);
   }
 
-  const key = 'pos:' + b.file, view = $('#view');
-  let n = Math.min(doc.numPages, +store.get(key) || 1);
-  const canvas = document.createElement('canvas'); view.appendChild(canvas);
+  // Clear view and prepare for continuous rendering
+  view.innerHTML = '';
+  view.style.display = 'flex';
+  view.style.flexDirection = 'column';
+  view.style.alignItems = 'center';
+  view.style.gap = '8px';
+  view.style.padding = '20px 0';
 
-  // Preload next page canvas in background
-  let nextCanvas = null;
-  let prevCanvas = null;
+  const dpr = devicePixelRatio || 1;
+  const scale = Math.min(view.clientWidth / 800, 1.5) * dpr; // Base scale
+  const canvases = [];
 
-  const markPdf = () => {
-    let idx = -1;
-    tocItems.forEach((t, i) => { if (t.key && t.key <= n) idx = i; });
-    if (idx >= 0) markToc(idx);
-  };
+  // Render all pages to canvases
+  updateLoader('Rendering pages…', 70);
+  for (let pageNum = 1; pageNum <= doc.numPages; pageNum++) {
+    const page = await doc.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 1 });
+    const scaledViewport = page.getViewport({ scale: scale / dpr });
 
-  const draw = async () => {
-    const p = await doc.getPage(n), dpr = devicePixelRatio || 1;
-    const base = p.getViewport({ scale: 1 });
-    const v = p.getViewport({ scale: Math.min(view.clientWidth / base.width, 1.6) * dpr });
-    canvas.width = v.width; canvas.height = v.height;
-    canvas.style.width = v.width / dpr + 'px';
-    await p.render({ canvasContext: canvas.getContext('2d'), viewport: v }).promise;
-    $('#pos').textContent = n + ' / ' + doc.numPages;
-    view.scrollTop = 0;
-    store.set(key, n); store.set('pct:' + b.file, Math.round(n / doc.numPages * 100));
-    markPdf();
-    updateLoader('Ready', 100);
+    const canvas = document.createElement('canvas');
+    canvas.width = scaledViewport.width;
+    canvas.height = scaledViewport.height;
+    canvas.style.width = scaledViewport.width / dpr + 'px';
+    canvas.style.height = scaledViewport.height / dpr + 'px';
+    canvas.style.maxWidth = '100%';
+    canvas.dataset.pageNum = pageNum;
+    view.appendChild(canvas);
+    canvases.push({ canvas, pageNum, page, viewport: scaledViewport });
 
-    // Preload adjacent pages in background
-    preloadPdfPages(doc, n, canvas.width, canvas.height, dpr, view.clientWidth);
-  };
+    // Update progress
+    if (pageNum % 5 === 0 || pageNum === doc.numPages) {
+      updateLoader(`Rendering pages… ${Math.round(pageNum / doc.numPages * 30) + 70}%`, 70 + Math.round(pageNum / doc.numPages * 30));
+    }
+  }
 
+  // Render all pages (can be done in batches for large docs)
+  const RENDER_BATCH = 3;
+  for (let i = 0; i < canvases.length; i += RENDER_BATCH) {
+    await Promise.all(
+      canvases.slice(i, i + RENDER_BATCH).map(({ canvas, page, viewport }) =>
+        page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
+      )
+    );
+  }
+
+  // Restore scroll position
+  const savedProgress = +store.get(key) || 0;
+  if (savedProgress > 0) {
+    requestAnimationFrame(() => {
+      const targetScroll = (view.scrollHeight - view.clientHeight) * savedProgress;
+      view.scrollTop = targetScroll;
+    });
+  }
+
+  // Track scroll for progress
+  let scrollTrackTimeout = null;
+  function updateProgressFromScroll() {
+    const { scrollTop, scrollHeight, clientHeight } = view;
+    const progress = scrollHeight > clientHeight ? scrollTop / (scrollHeight - clientHeight) : 0;
+    store.set(key, progress);
+    store.set('pct:' + b.file, Math.round(progress * 100));
+
+    // Update page indicator
+    const currentPage = Math.min(doc.numPages, Math.max(1, Math.round(progress * doc.numPages)));
+    $('#pos').textContent = currentPage + ' / ' + doc.numPages;
+
+    // Update TOC highlight
+    updatePdfTocFromScroll();
+  }
+
+  function updatePdfTocFromScroll() {
+    const viewRect = view.getBoundingClientRect();
+    let bestPage = 1;
+    canvases.forEach(({ canvas, pageNum }) => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.top >= viewRect.top && rect.top < viewRect.bottom) {
+        bestPage = pageNum;
+      }
+    });
+    // Find TOC item for this page
+    const matchIdx = tocItems.findIndex(t => t.key && t.key <= bestPage);
+    if (matchIdx >= 0) markToc(matchIdx);
+  }
+
+  view.addEventListener('scroll', () => {
+    if (scrollTrackTimeout) return;
+    scrollTrackTimeout = setTimeout(() => {
+      updateProgressFromScroll();
+      scrollTrackTimeout = null;
+    }, 100);
+  }, { passive: true });
+
+  // Initial page indicator
+  $('#pos').textContent = '1 / ' + doc.numPages;
+  updateLoader('Ready', 100);
+
+  // Continuous scroll navigation
   go = d => {
-    n = Math.max(1, Math.min(doc.numPages, n + d));
-    draw();
-    // Preload further pages after navigation
-    setTimeout(() => preloadPdfPages(doc, n + d, canvas.width, canvas.height, dpr, view.clientWidth), 100);
-    setTimeout(() => preloadPdfPages(doc, n + d * 2, canvas.width, canvas.height, dpr, view.clientWidth), 200);
+    const scrollAmount = view.clientHeight * 0.9 * d;
+    view.scrollBy({ top: scrollAmount, behavior: 'smooth' });
   };
 
-  relayout = () => draw();
+  relayout = () => {
+    // Re-render at new width if needed
+    // For simplicity, just update page indicator
+    updateProgressFromScroll();
+  };
+
   cleanup = () => {
+    view.removeEventListener('scroll', updateProgressFromScroll);
+    view.style.display = '';
+    view.style.flexDirection = '';
+    view.style.alignItems = '';
+    view.style.gap = '';
+    view.style.padding = '';
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
-
-  await draw();
-  markPdf();
-  const removeNav = enablePageNavigation(view, go);
-  window._scrollRemove = removeNav;
+  window._scrollRemove = () => {};
 }
 
 // Preload PDF pages in background
