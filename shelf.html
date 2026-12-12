@@ -183,6 +183,7 @@ td.status{text-align:center;white-space:nowrap}
     <button id="prev" aria-label="Scroll up" title="Scroll up (Page Up)">&uarr;</button>
     <button id="next" aria-label="Scroll down" title="Scroll down (Page Down)">&darr;</button>
     <span id="ttl"></span><span id="pos"></span>
+    <button id="shelf-btn" aria-label="Back to shelf" title="Back to shelf">&#8962;</button>
     <button id="close" aria-label="Close">&times;</button>
   </div>
   <div id="toc"></div>
@@ -206,7 +207,7 @@ td.status{text-align:center;white-space:nowrap}
     <div class="kbd-row"><span>Reader</span><span><kbd class="kbd-key">↑</kbd> / <kbd class="kbd-key">↓</kbd> — Scroll up / down</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">PgUp</kbd> / <kbd class="kbd-key">PgDn</kbd> — Page up / down</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">Home</kbd> / <kbd class="kbd-key">End</kbd> — Start / End of book</span></div>
-    <div class="kbd-row"><span></span><span><kbd class="kbd-key">Esc</kbd> — Close reader / Close modal</span></div>
+    <div class="kbd-row"><span></span><span><kbd class="kbd-key">Esc</kbd> — Close reader / Back to shelf</span></div>
     <div class="kbd-row"><span></span><span><kbd class="kbd-key">?</kbd> — Show this help</span></div>
     <div class="kbd-row"><span>Mobile</span><span>Swipe up/down — Scroll continuously</span></div>
   </div>
@@ -1245,7 +1246,6 @@ async function openPdf(b) {
     window._scrollRemove = () => {};
   }
 }
-  }
 
   // Track scroll for progress
   let scrollTrackTimeout = null;
@@ -1311,6 +1311,7 @@ async function openPdf(b) {
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
   window._scrollRemove = () => {};
+  } // close openPdf function
 }
 
 // Preload PDF pages in background
@@ -1342,6 +1343,7 @@ function closeReader() {
   render();   // refresh progress badges
 }
 $('#close').onclick = closeReader;
+$('#shelf-btn').onclick = closeReader;
 $('#next').onclick = () => go(1);
 $('#prev').onclick = () => go(-1);
 </script>
