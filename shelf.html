@@ -201,6 +201,42 @@ const store = {
   get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
 };
+
+// Book cache for faster re-opening (in-memory LRU cache)
+const MAX_CACHED_BOOKS = 3;
+const epubCache = new Map(); // file -> { book, rendition, toc, locationsReady }
+const pdfCache = new Map();  // file -> { doc, numPages, toc }
+function cacheGet(cache, key) {
+  if (cache.has(key)) {
+    const val = cache.get(key);
+    cache.delete(key);
+    cache.set(key, val); // move to end (most recently used)
+    return val;
+  }
+  return null;
+}
+function cacheSet(cache, key, value) {
+  if (cache.has(key)) cache.delete(key);
+  else if (cache.size >= MAX_CACHED_BOOKS) {
+    // Remove least recently used (first entry)
+    const firstKey = cache.keys().next().value;
+    const old = cache.get(firstKey);
+    if (old) {
+      // Cleanup old cached book
+      if (old.book) old.book.destroy();
+      if (old.doc) old.doc.destroy();
+    }
+    cache.delete(firstKey);
+  }
+  cache.set(key, value);
+}
+function cacheClear(cache) {
+  for (const [, val] of cache) {
+    if (val.book) val.book.destroy();
+    if (val.doc) val.doc.destroy();
+  }
+  cache.clear();
+}
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
 let books = [], currentView = 'shelf', tableFocusIndex = -1;
@@ -654,37 +690,65 @@ async function openBook(b) {
 }
 
 async function openEpub(b) {
-  const book = ePub(b.file, { openAs: 'epub' });
-  const r = book.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+  const cached = cacheGet(epubCache, b.file);
+  let book, r;
+
+  if (cached) {
+    // Use cached book and rendition
+    book = cached.book;
+    r = cached.rendition;
+    tocItems = cached.toc;
+    showToc(tocItems, it => r.display(it.key));
+    // Re-render to the view element (may have been cleared)
+    r.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+  } else {
+    // Load fresh
+    book = ePub(b.file, { openAs: 'epub' });
+    r = book.renderTo('view', { width: '100%', height: '100%', flow: 'paginated', spread: 'none' });
+    const base = h => String(h || '').split('#')[0];
+    const upd = l => {
+      if (l && l.start && book.locations.length())
+        store.set('pct:' + b.file, Math.round(book.locations.percentageFromCfi(l.start.cfi) * 100));
+    };
+    const mark = l => {
+      if (!l || !l.start) return;
+      const h = base(l.start.href);
+      const i = tocItems.findIndex(t => t.key && (base(t.key).endsWith(h) || h.endsWith(base(t.key))));
+      if (i >= 0) markToc(i);
+    };
+    await new Promise((resolve, reject) => {
+      book.loaded.navigation.then(nav => {
+        const flat = [];
+        const walk = (a, d) => (a || []).forEach(t => {
+          flat.push({ label: t.label, depth: d, key: t.href });
+          walk(t.subitems, d + 1);
+        });
+        walk(nav.toc, 0);
+        tocItems = flat;
+        showToc(flat, it => r.display(it.key));
+        mark(r.currentLocation());
+        resolve();
+      }).catch(() => { showToc([]); resolve(); });
+    });
+    // Wait for locations to be generated
+    await book.ready.then(() => book.locations.generate(1200)).catch(() => {});
+    // Cache the book, rendition, and TOC
+    cacheSet(epubCache, b.file, { book, rendition: r, toc: tocItems, locationsReady: true });
+  }
+
   const key = 'pos:' + b.file;
-  const base = h => String(h || '').split('#')[0];
-  const upd = l => {
-    if (l && l.start && book.locations.length())
-      store.set('pct:' + b.file, Math.round(book.locations.percentageFromCfi(l.start.cfi) * 100));
-  };
-  const mark = l => {
-    if (!l || !l.start) return;
+  await r.display(store.get(key) || undefined);
+  r.on('relocated', l => { store.set(key, l.start.cfi);
+    if (book.locations.length()) store.set('pct:' + b.file, Math.round(book.locations.percentageFromCfi(l.start.cfi) * 100));
+    const base = h => String(h || '').split('#')[0];
     const h = base(l.start.href);
     const i = tocItems.findIndex(t => t.key && (base(t.key).endsWith(h) || h.endsWith(base(t.key))));
     if (i >= 0) markToc(i);
-  };
-  book.loaded.navigation.then(nav => {
-    const flat = [];
-    const walk = (a, d) => (a || []).forEach(t => {
-      flat.push({ label: t.label, depth: d, key: t.href });
-      walk(t.subitems, d + 1);
-    });
-    walk(nav.toc, 0);
-    showToc(flat, it => r.display(it.key));
-    mark(r.currentLocation());
-  }).catch(() => showToc([]));
-  await r.display(store.get(key) || undefined);
-  r.on('relocated', l => { store.set(key, l.start.cfi); upd(l); mark(l); });
-  book.ready.then(() => book.locations.generate(1200)).then(() => upd(r.currentLocation())).catch(() => {});
+  });
   go = d => d > 0 ? r.next() : r.prev();
   relayout = () => r.resize();
   cleanup = () => {
-    book.destroy();
+    // Don't destroy cached book - keep in cache
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
   const removeNav = enablePageNavigation($('#view'), go);
@@ -711,7 +775,21 @@ async function pdfToc(doc) {
 }
 
 async function openPdf(b) {
-  const doc = await pdfjsLib.getDocument(b.file).promise;
+  const cached = cacheGet(pdfCache, b.file);
+  let doc;
+
+  if (cached) {
+    doc = cached.doc;
+    tocItems = cached.toc;
+    showToc(tocItems, it => { if (it.key) { n = it.key; draw(); } });
+  } else {
+    doc = await pdfjsLib.getDocument(b.file).promise;
+    const toc = await pdfToc(doc).catch(() => []);
+    tocItems = toc;
+    showToc(toc, it => { if (it.key) { n = it.key; draw(); } });
+    cacheSet(pdfCache, b.file, { doc, numPages: doc.numPages, toc });
+  }
+
   const key = 'pos:' + b.file, view = $('#view');
   let n = Math.min(doc.numPages, +store.get(key) || 1);
   const canvas = document.createElement('canvas'); view.appendChild(canvas);
@@ -735,14 +813,11 @@ async function openPdf(b) {
   go = d => { n = Math.max(1, Math.min(doc.numPages, n + d)); draw(); };
   relayout = () => draw();
   cleanup = () => {
-    doc.destroy();
+    // Don't destroy cached doc - keep in cache
     if (window._scrollRemove) { window._scrollRemove(); window._scrollRemove = null; }
   };
-  pdfToc(doc).then(items => {
-    showToc(items, it => { if (it.key) { n = it.key; draw(); } });
-    markPdf();
-  }).catch(() => showToc([]));
   await draw();
+  markPdf();
   const removeNav = enablePageNavigation(view, go);
   window._scrollRemove = removeNav;
 }
