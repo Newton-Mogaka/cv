@@ -886,6 +886,8 @@ async function openEpub(b) {
     showToc(tocItems, it => r.display(it.key));
     // Re-render in appropriate mode
     r.renderTo('view', { width: '100%', height: '100%', flow: flowMode, spread: 'none' });
+    // Restore position
+    await r.display(store.get(key) || undefined);
     updateLoader('Ready', 100);
   } else {
     // Load fresh with progressive rendering
@@ -1099,6 +1101,7 @@ async function openPdf(b) {
     updateLoader('Rendering pages…', 70);
   }
 
+  // Render PDF (both cached and fresh)
   if (isMobile) {
     // Mobile: paginated mode (single page at a time)
     view.innerHTML = '';
