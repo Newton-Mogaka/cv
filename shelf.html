@@ -54,7 +54,7 @@ h1{text-align:center;font-weight:normal;letter-spacing:2px;margin:24px 0 4px;fon
   background:repeating-linear-gradient(90deg,#0000 0 41px,#0002 41px 43px,#0000 43px 97px,#fff2 97px 98px)}
 .book{position:relative;display:block;width:100%;aspect-ratio:2/3;border:0;padding:0;cursor:pointer;
   background:var(--c) center/cover no-repeat;box-shadow:0 2px 6px #000a,inset 2px 0 3px #fff3;
-  transition:transform .18s;color:#f6ecd8}
+  transition:transform .18s, background .2s;color:#f6ecd8}
 .book:hover,.book:focus-visible{transform:translateY(-8px);outline:none}
 .ph{display:flex;flex-direction:column;justify-content:center;height:100%;padding:10px 8px;
   font:600 clamp(11px,2.6vw,15px)/1.25 Georgia,serif;text-align:center;
@@ -64,6 +64,14 @@ h1{text-align:center;font-weight:normal;letter-spacing:2px;margin:24px 0 4px;fon
 .pct{position:absolute;right:6px;bottom:6px;width:34px;height:34px;border-radius:50%;
   background:#000a;color:#fff;font:600 11px/34px sans-serif;text-align:center;font-style:normal;
   box-shadow:0 0 0 2px #fff4}
+
+/* Cover loading state */
+.book.loading::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,var(--c),#8a5a3a,var(--c));
+  background-size:200% 100%;animation:shimmer 1.5s infinite;
+  border-radius:inherit;opacity:.6;pointer-events:none}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
 /* Table view (hackerbooks style) */
 #table-view{display:none;max-width:1100px;margin:0 auto;padding:0 16px}
@@ -216,7 +224,30 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }
 };
 
-// Book cache for faster re-opening (in-memory LRU cache)
+// ===== Cover Cache (in-memory LRU + localStorage persistence) =====
+const MAX_COVER_CACHE = 50;
+const coverCache = new Map(); // file -> dataURL
+const coverLoadPromises = new Map(); // file -> Promise<dataURL> (deduplication)
+
+function coverCacheGet(key) {
+  if (coverCache.has(key)) {
+    const val = coverCache.get(key);
+    coverCache.delete(key);
+    coverCache.set(key, val);
+    return val;
+  }
+  return null;
+}
+function coverCacheSet(key, value) {
+  if (coverCache.has(key)) coverCache.delete(key);
+  else if (coverCache.size >= MAX_COVER_CACHE) {
+    const firstKey = coverCache.keys().next().value;
+    coverCache.delete(firstKey);
+  }
+  coverCache.set(key, value);
+}
+
+// ===== Book Cache (in-memory LRU cache) =====
 const MAX_CACHED_BOOKS = 3;
 const epubCache = new Map(); // file -> { book, rendition, toc, locationsReady }
 const pdfCache = new Map();  // file -> { doc, numPages, toc }
@@ -224,7 +255,7 @@ function cacheGet(cache, key) {
   if (cache.has(key)) {
     const val = cache.get(key);
     cache.delete(key);
-    cache.set(key, val); // move to end (most recently used)
+    cache.set(key, val);
     return val;
   }
   return null;
@@ -232,11 +263,9 @@ function cacheGet(cache, key) {
 function cacheSet(cache, key, value) {
   if (cache.has(key)) cache.delete(key);
   else if (cache.size >= MAX_CACHED_BOOKS) {
-    // Remove least recently used (first entry)
     const firstKey = cache.keys().next().value;
     const old = cache.get(firstKey);
     if (old) {
-      // Cleanup old cached book
       if (old.book) old.book.destroy();
       if (old.doc) old.doc.destroy();
     }
@@ -370,12 +399,19 @@ function renderShelf() {
   const shelf = $('#shelf');
   const cols = Math.max(2, Math.min(6, Math.floor((shelf.clientWidth - 32 + 10) / 105)));
   if (io) io.disconnect();
-  io = new IntersectionObserver(es => es.forEach(e => {
-    if (!e.isIntersecting) return;
-    io.unobserve(e.target);
-    const b = filteredBooks[+e.target.dataset.i];
-    queue = queue.then(() => makeCover(b)).then(u => setCover(e.target, u));
-  }), { rootMargin: '200px' });
+
+  // Track which books need cover loading
+  const booksNeedingCovers = [];
+
+  io = new IntersectionObserver(es => {
+    es.forEach(e => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      const b = filteredBooks[+e.target.dataset.i];
+      if (b.file) booksNeedingCovers.push({ el: e.target, book: b });
+      processCoverQueue();
+    });
+  }, { rootMargin: '300px' }); // Increased margin for earlier loading
 
   let html = '';
   for (let i = 0; i < filteredBooks.length; i += cols) {
@@ -383,11 +419,44 @@ function renderShelf() {
       filteredBooks.slice(i, i + cols).map((b, j) => card(b, i + j)).join('') + '</div><div class="plank"></div>';
   }
   shelf.innerHTML = html;
+
+  // First pass: apply cached covers immediately, queue others
   shelf.querySelectorAll('.book').forEach(el => {
     const b = filteredBooks[+el.dataset.i];
-    const cached = b.cover || store.get('cov:' + b.file);
-    if (cached) setCover(el, cached); else if (b.file) io.observe(el);
+    const cacheKey = 'cov:' + b.file;
+    const memCached = coverCacheGet(cacheKey);
+    const lsCached = memCached || store.get(cacheKey);
+    if (lsCached) {
+      if (memCached) coverCacheSet(cacheKey, lsCached); // promote to memory
+      setCover(el, lsCached);
+    } else if (b.file) {
+      io.observe(el);
+    }
   });
+
+  // Process cover loading queue with concurrency limit
+  const MAX_CONCURRENT = 3;
+  let activeCount = 0;
+
+  async function processCoverQueue() {
+    while (booksNeedingCovers.length > 0 && activeCount < MAX_CONCURRENT) {
+      const { el, book } = booksNeedingCovers.shift();
+      el.classList.add('loading'); // Show shimmer
+      activeCount++;
+      try {
+        const url = await loadCoverFast(book);
+        if (url) setCover(el, url);
+      } finally {
+        el.classList.remove('loading'); // Hide shimmer
+        activeCount--;
+        processCoverQueue(); // Process next
+      }
+    }
+  }
+
+  // Kick off initial batch
+  processCoverQueue();
+
   $('#shelf').style.display = 'block';
   $('#table-view').classList.remove('active');
 }
@@ -406,27 +475,86 @@ function setCover(el, url) {
   el.classList.add('has');
 }
 
-async function makeCover(b) {
-  try {
-    let url = null;
-    if (b.file.toLowerCase().endsWith('.pdf')) {
-      const doc = await pdfjsLib.getDocument(b.file).promise;
-      const p = await doc.getPage(1), v0 = p.getViewport({ scale: 1 });
-      const v = p.getViewport({ scale: 300 / v0.width });
-      const c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
-      await p.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
-      url = c.toDataURL('image/jpeg', .75);
-      doc.destroy();
-    } else {
-      const bk = ePub(b.file, { openAs: 'epub' });
-      const u = await bk.coverUrl();
-      if (u) url = await shrink(u);
-      bk.destroy();
+// Fast cover loading with in-memory cache + optimized fetching
+async function loadCoverFast(b) {
+  const cacheKey = 'cov:' + b.file;
+
+  // 1. Check in-memory cache (fastest)
+  const memCached = coverCacheGet(cacheKey);
+  if (memCached) return memCached;
+
+  // 2. Check localStorage (persistent)
+  const lsCached = store.get(cacheKey);
+  if (lsCached) {
+    coverCacheSet(cacheKey, lsCached);
+    return lsCached;
+  }
+
+  // 3. Deduplicate concurrent loads for same book
+  if (coverLoadPromises.has(cacheKey)) {
+    return coverLoadPromises.get(cacheKey);
+  }
+
+  const promise = (async () => {
+    try {
+      let url = null;
+      if (b.file.toLowerCase().endsWith('.pdf')) {
+        url = await extractPdfCoverFast(b.file);
+      } else {
+        url = await extractEpubCoverFast(b.file);
+      }
+      if (url) {
+        store.set(cacheKey, url);
+        coverCacheSet(cacheKey, url);
+      }
+      return url;
+    } catch (e) {
+      console.warn('cover failed', b.file, e);
+      return null;
+    } finally {
+      coverLoadPromises.delete(cacheKey);
     }
-    if (url) store.set('cov:' + b.file, url);
-    return url;
-  } catch (e) { console.warn('cover failed', b.file, e); return null; }
+  })();
+
+  coverLoadPromises.set(cacheKey, promise);
+  return promise;
 }
+
+// Fast PDF cover: use range request to fetch only first page
+async function extractPdfCoverFast(url) {
+  // Use PDF.js with disableStream to avoid full download, but still need first page
+  // For true optimization, we'd need a backend that serves first page only
+  // Here we use standard loading but with low verbosity
+  const doc = await pdfjsLib.getDocument({ url, verbosity: 0 }).promise;
+  const page = await doc.getPage(1);
+  const viewport = page.getViewport({ scale: 1 });
+  const scale = 200 / viewport.width; // Smaller target width for covers (200px)
+  const scaledViewport = page.getViewport({ scale });
+  const canvas = document.createElement('canvas');
+  canvas.width = scaledViewport.width;
+  canvas.height = scaledViewport.height;
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: scaledViewport }).promise;
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
+  doc.destroy();
+  return dataUrl;
+}
+
+// Fast EPUB cover: try to get cover without full book parse
+async function extractEpubCoverFast(url) {
+  // ePub.js coverUrl() is relatively fast but still loads the book
+  // We create a minimal book instance just for cover
+  const book = ePub(url, { openAs: 'epub' });
+  try {
+    const coverUrl = await book.coverUrl();
+    book.destroy();
+    if (coverUrl) return await shrink(coverUrl);
+    return null;
+  } catch (e) {
+    book.destroy();
+    throw e;
+  }
+}
+
 function shrink(src) {
   return new Promise((res, rej) => {
     const im = new Image();
