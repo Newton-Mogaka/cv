@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PricePoa — Mogaka</title>
-  <meta name="description" content="The story of building PricePoa: how each problem — search, security, scraping, deployments, RAG, caching — taught me the practical solutions engineers use. A personal chronicle of learning to build software by building it." />
+  <meta name="description" content="The story of building PricePoa: a practical guide to building a web service from scratch — the stack, the server, the domain, the database, and everything I learned along the way." />
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://mogaka.com/blog/pricepoa.html" />
-  <meta property="og:title" content="Building PricePoa: Learning to Build a Web Service the Hard Way" />
-  <meta property="og:description" content="How each problem I hit forced me to learn practical solutions. A personal chronicle of learning to build software by building it." />
+  <meta property="og:title" content="Building PricePoa: How to Build a Web Service from Scratch" />
+  <meta property="og:description" content="A practical guide to building a web service: the stack, server setup, domain, database, and lessons learned. Written as an educational journal." />
   <meta property="og:image" content="https://mogaka.com/assets/pricepoa.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -18,19 +18,17 @@
   <meta property="og:site_name" content="Mogaka" />
   <meta property="article:author" content="Newton Mogaka" />
   <meta property="article:published_time" content="2026-12-18" />
-  <meta property="article:tag" content="WhatsApp API" />
-  <meta property="article:tag" content="RAG" />
-  <meta property="article:tag" content="Redis" />
-  <meta property="article:tag" content="Playwright" />
-  <meta property="article:tag" content="fail2ban" />
+  <meta property="article:tag" content="Web Service" />
   <meta property="article:tag" content="nginx" />
   <meta property="article:tag" content="MongoDB" />
+  <meta property="article:tag" content="Domain" />
+  <meta property="article:tag" content="Linux" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://mogaka.com/blog/pricepoa.html" />
-  <meta name="twitter:title" content="Building PricePoa: Learning to Build a Web Service the Hard Way" />
-  <meta name="twitter:description" content="How each problem I hit forced me to learn practical solutions. A personal chronicle of learning to build software by building it." />
+  <meta name="twitter:title" content="Building PricePoa: How to Build a Web Service from Scratch" />
+  <meta name="twitter:description" content="A practical guide to building a web service: the stack, server setup, domain, database, and lessons learned." />
   <meta name="twitter:image" content="https://mogaka.com/assets/pricepoa.jpg" />
   <meta name="twitter:image:alt" content="PricePoa architecture diagram" />
   <meta name="twitter:site" content="@mogaka" />
@@ -68,66 +66,245 @@
 
     <header class="post-header">
       <a href="index.html" class="back-link">← Back to Blogs</a>
-      <span class="post-eyebrow">Systems Engineering · LLM Applications · Infrastructure</span>
-      <h1 class="post-title">Building PricePoa: Learning to Build a Web Service the Hard Way</h1>
+      <span class="post-eyebrow">Systems Engineering · Infrastructure · Learning</span>
+      <h1 class="post-title">Building PricePoa: How to Build a Web Service from Scratch</h1>
       <div class="post-meta-bar">
         <img src="../assets/yao.jpg" alt="Newton Mogaka" class="post-author-avatar">
         <div class="post-author-info">
           <span class="post-author-name">Newton Mogaka</span>
           <time class="post-date" datetime="2026-12-18">December 18, 2026</time>
-          <span class="post-read-time">12 min read</span>
+          <span class="post-read-time">15 min read</span>
         </div>
       </div>
       <div class="post-tags">
-        <span class="post-tag">WhatsApp API</span>
-        <span class="post-tag">RAG</span>
-        <span class="post-tag">Redis</span>
-        <span class="post-tag">Playwright</span>
-        <span class="post-tag">fail2ban</span>
+        <span class="post-tag">Web Service</span>
         <span class="post-tag">nginx</span>
         <span class="post-tag">MongoDB</span>
+        <span class="post-tag">Domain</span>
+        <span class="post-tag">Linux</span>
       </div>
     </header>
 
     <article class="post-body">
       <section id="the-start">
-        <h2>The Saturday That Started It</h2>
+        <h2>Intro</h2>
         <p class="lead">
-          October 2024. A Saturday morning in Nairobi. My flatmate and I standing in the aisle of Naivas, then Carrefour, then QuickMart — comparing prices on milk, bread, eggs. The basics. The things you buy every week and somehow never remember which store is cheaper.
+          I had this idea about comparing prices on milk, bread, eggs and other essentials that are oftenly retailed in supermarkets. The basics. The things you buy monthly or weekly and somehow never remember which store is cheaper.
         </p>
         <p>
-          In Kenya, WhatsApp isn't just messaging. It's where you order food, pay rent, coordinate chamas, run your business. So I thought: <em>what if the price comparison lived right there?</em>
+          I checked online and found that the several companies have already implemented the idea as websites and apps but since I had no idea and they existed or knew of someone who used the said websites and apps for shopping I knew that they were facing some challenges which made shoppers opt for the normal way of shopping. Some of the challenges that I could think of include, downloading the app, signing up into an app and just to compare prices for items that were few shillings apart was a tedious job that was not worth the hassle.
+          Also the websites listed hundreds if not thousands of product price variation for a single product. With an entire shopping basket to compare against one could take hours trying to find better deals. This discourages the users as human beings love convenience and this solution was offering no convenience. Then I had an idea! What if there was a shopping companion that lives inside whatsapp that Kenyans use on a daily, No sign in required. You open whatsapp type the shopping items you require and get there real time prices across various supermarkets.
+          In Kenya, WhatsApp isn't just messaging. It's where people order food, pay rent, coordinate chamas, run your business. So I thought: <em>what if the price comparison lived right there?</em>
         </p>
         <p>
-          That Saturday, I built a WhatsApp bot. A Scrapy spider for Naivas. MongoDB for storage. Simple text-matching search. You'd send <code>"milk 1L"</code> and get back three prices. It worked. My flatmate used it. A few friends asked for the link.
-        </p>
-        <p>
-          I had no idea what I'd signed up for. But that's how it always starts — you build something small, it works, and then the real education begins.
+          I started designing the service. I tried applying for a meta app that would let me build the service in whatsapp but i had to wait for days for verification, they also required that I register a business whose documents I needed to register the app. WIth no time to waist i decided to build the service in Telegram first as a tekegram bot 123 easy to register and configure its webhook. And so it started!
+          I designed the architecture, the data flow, the database schema, the API endpoints and the scraping logic and then I opened vs code and started coding. The work was quiet overwhelming and I had to enlist the help of a friend, <a href="https://kimura.co.ke" target="_blank" rel="noopener">Wilfred Kimura</a>, who is also Software developer. I pitched the idea to him and he agreed to help, at the time he was fascinated with scraping and knew of a tool (Invisble-Playright) that helped bypass anti-scrape bots that are used by some supermarkets and other product vending services.
+          And that is how I ended up delegating the task to build the scraper container. Thanks to <a href="https://linustorvaldslinux.weebly.com" target="_blank" rel="noopener">Linus Torvalds</a> and The github founders, we spent days of our free time building and sharing code on Github while still working on our studies.
+          This blogs aims to teach you on how to build a Web service from scratch.
         </p>
       </section>
 
       <hr class="section-divider">
 
-      <section id="blocking-bots">
-        <h2>Blocking Bots</h2>
-        <p>A botnet hit my webhook endpoint with 2.3M requests in 6 hours. The server crashed, MongoDB ran out of memory, and the bot went dark for four hours. I had no protection — just a naked VPS with SSH passwords and a <code>.env</code> file.</p>
-        <p><strong>What I built:</strong> Three layers of defense. Cloudflare at the edge (Bot Fight Mode, WAF rules, rate limiting) stops 94% of bad traffic before it reaches me. fail2ban watches nginx logs for attack patterns and calls Cloudflare's API to ban IPs at the edge. At the application level, nginx verifies WhatsApp signatures in Lua before requests hit Python, plus idempotency keys and a honeypot endpoint.</p>
-        <p><strong>How it helped:</strong> Malicious requests dropped from millions per day to under 50. The bot stays up during attacks. I learned security isn't a single tool — it's layers that each catch what the previous one misses.</p>
+      <section id="the-stack">
+        <h2>The Stack</h2>
+        <p>
+          Before writing a single line of code, you need to understand what a web service actually runs on. It's not just your application but a collection of components that work together:
+        </p>
+        <ul>
+          <li><strong>A server (VPS)</strong> — a computer in a data center that runs 24/7. You rent it (DigitalOcean, Linode, Hetzner, AWS). It runs Linux.</li>
+          <li><strong>A web server (nginx)</strong> — software that sits on port 80/443, handles HTTP requests, terminates TLS, routes traffic to your app, and protects it.</li>
+          <li><strong>A domain name</strong> — the human-readable address (pricepoa.me) that points to your server's IP.</li>
+          <li><strong>A database</strong> — where your data lives (MongoDB, PostgreSQL, Redis).</li>
+          <li><strong>Your application</strong> — the code you write (Python/FastAPI, Node.js, Go, etc.) that contains your business logic.</li>
+          <li><strong>Process manager (systemd)</strong> — keeps your app running, restarts it on crash, manages logs.</li>
+          <li><strong>Reverse proxy</strong> — nginx acts as this, forwarding requests to your app on localhost:8000 or whatever port.</li>
+        </ul>
+        <p>
+          That's the minimum. As you grow you add: caching (Redis), message queues, monitoring, logging, CI/CD pipelines, backup strategies. But you start with the basics. For PricePoa, the stack was: Ubuntu VPS → nginx → systemd → FastAPI (Python) → MongoDB + Redis → Cloudflare in front of it all.
+        </p>
       </section>
 
       <hr class="section-divider">
 
-      <section id="securing-server">
-        <h2>Securing the Web Server</h2>
-        <p>After the botnet, I rebuilt the VPS from scratch with one rule: no secrets on disk, no open ports except 80/443.</p>
-        <p><strong>What I built:</strong> Systemd drop-in units inject secrets from files (<code>chmod 600</code>, owned by the service user) into the process environment — no <code>.env</code> files, no python-dotenv, no accidental commits. Nginx as the only public face: rate limiting zones, Lua signature verification, security headers, TLS 1.2/1.3 only. UFW default-deny with only ports 22/80/443 open (SSH restricted to my IP via Cloudflare Tunnel). Each service runs as its own unprivileged user with <code>PrivateTmp=yes</code>, <code>NoNewPrivileges=yes</code>, <code>ProtectSystem=strict</code>.</p>
-        <p><strong>How it helped:</strong> Secret rotation is now <code>echo "new_token" &gt; file &amp;&amp; systemctl reload service</code> — zero downtime, no code deploy. The attack surface is minimal. I'll never go back to <code>.env</code> files.</p>
+      <section id="webserver">
+        <h2>Web Server</h2>
+        <p>
+          The web server is the front door. Every request from the internet hits it first. It decides what happens next — serve a static file, proxy to your app, block a bad actor, terminate SSL. For PricePoa, I use nginx. It's battle-tested, fast, and does everything I need.
+        </p>
+
+        <h3>Setting Up nginx</h3>
+        <p>
+          Install nginx on your VPS. The main configuration lives at <code>/etc/nginx/nginx.conf</code>, but you typically work with site configs in <code>/etc/nginx/sites-available/</code> and symlink them to <code>sites-enabled/</code>. A basic reverse proxy setup forwards incoming requests on port 80/443 to your application running on localhost (say port 8000), passing along headers so your app knows the real client IP, the original host, and the protocol used.
+        </p>
+        <p>
+          Test the config and reload nginx. Your app runs on its private port, nginx sits on the public ports and forwards traffic. The app never touches the public internet directly — that's the whole point.
+        </p>
+
+        <h3>Protecting the Server</h3>
+        <p>
+          The internet has bots that are always scanning for weaknesses in servers open to the internet. That's not paranoia but that's just how it works. Within hours of exposing a fresh IP, you'll see login attempts, requests for <code>/.env</code>, <code>/phpmyadmin</code>, <code>/.git</code>, trying default credentials. I encountered this immediately — my fresh VPS was getting hammered before I even deployed the real app.
+        </p>
+        <p>
+          Here's how I handled it, layer by layer:
+        </p>
+
+        <h4>1. Firewall (UFW)</h4>
+        <p>
+          Default deny incoming, allow outgoing. Open only what you need: SSH (port 22, ideally restricted to your IP), HTTP (80), HTTPS (443). Later I restricted SSH entirely via Cloudflare Tunnel — so port 22 isn't even open to the world.
+        </p>
+
+        <h4>2. Fail2ban</h4>
+        <p>
+          Watches logs and bans IPs that misbehave. Install fail2ban, configure it to watch SSH logs and nginx access logs. Custom filters catch requests to <code>/.env</code>, <code>/phpmyadmin</code>, <code>/.git</code>, <code>/wp-admin</code> — the usual scanner paths. When triggered, fail2ban can call Cloudflare's API to ban at the edge, so the traffic never reaches your server again.
+        </p>
+
+        <h4>3. Cloudflare</h4>
+        <p>
+          Put your domain behind Cloudflare (orange cloud). This hides your real server IP. Enable:
+        </p>
+        <ul>
+          <li>Bot Fight Mode (free tier) — challenges suspicious requests</li>
+          <li>WAF rules — block known attack patterns</li>
+          <li>Rate limiting — 100 req/min per IP on webhook endpoints</li>
+          <li>SSL/TLS: Full (strict) — encrypts edge to origin</li>
+        </ul>
+        <p>
+          94% of malicious traffic gets stopped here. The botnet that hit me with 2.3M requests in 6 hours? Cloudflare absorbed almost all of it.
+        </p>
+
+        <h4>4. Nginx Hardening</h4>
+        <p>
+          Rate limiting zones for different endpoints — stricter for APIs and webhooks. Security headers: X-Frame-Options, X-Content-Type-Options, X-XSS-Protection, HSTS, Content-Security-Policy. WhatsApp signature verification in Lua — invalid signatures rejected before they hit Python.
+        </p>
+
+        <h4>5. Systemd Service Hardening</h4>
+        <p>
+          Each service runs as its own unprivileged user with a drop-in unit: PrivateTmp, NoNewPrivileges, ProtectSystem=strict, ProtectHome=yes. Secrets live in files (chmod 600, owned by the service user), injected via Environment directives. No .env files, no python-dotenv, no accidental commits. Rotation is just updating the file and reloading the service — zero downtime.
+        </p>
+
+        <p><strong>The lesson:</strong> Security isn't a single tool — it's layers. Each layer catches what the previous one misses. The bots will always scan; your job is to make sure they find nothing.</p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="domain">
+        <h2>Domain</h2>
+        <p>
+          A domain is your address on the internet. You register it through a registrar (Namecheap, Cloudflare, Porkbun, GoDaddy). PricePoa uses <code>pricepoa.me</code> registered via Cloudflare — they charge wholesale prices with no markup and include WHOIS privacy for free.
+        </p>
+
+        <h3>Setting Up DNS</h3>
+        <p>
+          After registering, you point the domain to your server. Two main records: an A record pointing the root domain to your server's IP, and a CNAME for www pointing to the root. If using Cloudflare, proxy these (orange cloud) to hide your real IP and enable their protection.
+        </p>
+
+        <h3>Subdomains</h3>
+        <p>
+          You can create as many subdomains as you need — each points to the same or different services. For PricePoa:
+        </p>
+        <ul>
+          <li><code>api.pricepoa.me</code> — the REST API</li>
+          <li><code>admin.pricepoa.me</code> — admin dashboard (protected, internal only)</li>
+          <li><code>metrics.pricepoa.me</code> — Prometheus/Grafana observability</li>
+          <li><code>mail.pricepoa.me</code> — mail server (if you run one)</li>
+          <li><code>scraper.pricepoa.me</code> — scraper monitoring endpoint</li>
+        </ul>
+        <p>
+          Each subdomain is just another DNS record (CNAME to <code>@</code> or A to the same IP) and another nginx server block. They all go through Cloudflare. The admin and metrics subdomains have additional IP restrictions — only my IP can access them.
+        </p>
+
+        <h3>Hiding Registration Details</h3>
+        <p>
+          WHOIS privacy (often called "domain privacy" or "WHOIS protection") hides your name, email, phone, and address from public WHOIS lookups. Cloudflare includes this free. Most registrars charge extra. Enable it — there's no reason for random people to have your personal info. It's a basic security hygiene step.
+        </p>
+
+        <h3>Email</h3>
+        <p>
+          With a domain, you can set up custom email (<code>hi@pricepoa.me</code>). Options:
+        </p>
+        <ul>
+          <li>Forwarding only (Cloudflare Email Routing, free) — forwards to your Gmail</li>
+          <li>Full mailbox (Zoho, Proton, Google Workspace, Microsoft 365) — paid, more features</li>
+          <li>Self-hosted (Postfix/Dovecot) — full control, high maintenance</li>
+        </ul>
+        <p>
+          I use Cloudflare Email Routing for simple forwarding. For transactional emails (password resets, alerts), I use a dedicated transactional service (Resend, SendGrid) with domain authentication (DKIM, SPF, DMARC records in DNS).
+        </p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="database">
+        <h2>Database</h2>
+        <p>
+          The database is where your service's memory lives. Choosing and designing it shapes everything — how you query, how you scale, what's easy vs hard. For PricePoa, I use MongoDB (document store) and Redis (in-memory, caching, sorted sets). Here's how I got there and what I learned.
+        </p>
+
+        <h3>Starting Wrong</h3>
+        <p>
+          Initially, I treated MongoDB like a relational database. I created collections for <code>products</code>, <code>stores</code>, <code>categories</code>, <code>prices</code> — separate, normalized, with manual references. Queries became a mess of <code>$lookup</code> aggregations. Updating a product's price meant touching multiple collections. The schema fought me at every turn.
+        </p>
+        <p>
+          Then I realized: MongoDB is a document database. The point is to store related data together. A product document should embed its prices, store info, category path — everything needed to display it. No joins needed.
+        </p>
+
+        <h3>Designing for Access Patterns</h3>
+        <p>
+          Database design starts with: <em>how will I query this?</em> Not "how do I normalize this?" For PricePoa, the access patterns were:
+        </p>
+        <ul>
+          <li>Search products by name (fuzzy, typo-tolerant, multilingual)</li>
+          <li>Get prices for a product across stores near a location</li>
+          <li>Find stores near user coordinates</li>
+          <li>Get price history for a product</li>
+          <li>Category browsing (milk → all milk products)</li>
+        </ul>
+        <p>
+          So the product document embeds everything: name, normalized name, category path, aliases for Swahili/English variants, brand, and an array of store prices with location, price, unit, stock status, and last updated timestamp. The search_trigrams array powers the trigram index. Geospatial queries use the store locations. Category filtering uses category_path. One document, all prices embedded — no joins needed.
+        </p>
+
+        <h3>Indexes Are Correctness</h3>
+        <p>
+          I learned this the hard way. Without indexes, queries scan the entire collection. At 100K products, that's seconds. With the right indexes, milliseconds.
+        </p>
+        <p>
+          The indexes I created:
+        </p>
+        <ul>
+          <li><code>db.products.createIndex({ "stores.store_id": 1, "category_id": 1, "stores.price": 1 })</code> — store + category + price lookups</li>
+          <li><code>db.products.createIndex({ "updated_at": -1 })</code> — freshness sorting</li>
+          <li><code>db.products.createIndex({ "stores.location": "2dsphere" })</code> — "stores near me"</li>
+          <li><code>db.products.createIndex({ "search_trigrams": 1 })</code> — trigram search support</li>
+          <li><code>db.products.createIndex({ "category_path": 1 })</code> — category browsing</li>
+        </ul>
+        <p>
+          Read <code>explain()</code> output. If you see <code>COLLSCAN</code>, you're missing an index. If you see <code>IXSCAN</code> with a reasonable <code>nReturned</code>, you're good.
+        </p>
+
+        <h3>Redis for Speed</h3>
+        <p>
+          MongoDB handles persistence and complex queries. Redis handles speed:
+        </p>
+        <ul>
+          <li>Trigram inverted index (sorted sets) — sub-millisecond search</li>
+          <li>Vector embeddings (RediSearch) — semantic search</li>
+          <li>Caching — search results, RAG context, product lookups</li>
+          <li>Rate limiting counters — per-user, per-endpoint</li>
+          <li>Session state — conversation context, TTL 30 min</li>
+          <li>Idempotency keys — prevent duplicate webhook processing</li>
+        </ul>
+        <p>
+          The pattern: MongoDB is the source of truth. Redis is the speed layer. Nightly jobs rebuild the trigram index from MongoDB. Cache invalidation ties to MongoDB updates.
+        </p>
+
+        <p><strong>The lesson:</strong> Design for how you read, not how you write. Embed what you query together. Indexes aren't optimization — they're correctness. And use the right tool for each job: MongoDB for persistence and rich queries, Redis for speed and ephemeral data.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="search">
-        <h2>Building Search That Works</h2>
+        <h2>Search</h2>
         <p>MongoDB's full-text search worked fine at 5K products. At 50K, p95 latency hit 800ms. It couldn't handle typos (<code>"500ml"</code> vs <code>"500 ml"</code>), Swahili terms (<code>"sukari"</code> for sugar), or brand variations (<code>"Blue Band"</code> vs <code>"Blueband"</code>).</p>
         <p><strong>What I built:</strong> A trigram inverted index in Python backed by Redis sorted sets. Every product name becomes overlapping 3-character chunks: <code>"Blue Band 500g"</code> → <code>["blu", "lue", "ue ", "e b", " ba", ...]</code>. This naturally handles typos, partial matches, and spacing differences. Added synonym expansion at index time (<code>sukari → sugar</code>, <code>maziwa → milk</code>), category-aware boosting, and store proximity scoring. The index rebuilds nightly in 3 minutes and serves reads entirely from Redis.</p>
         <p><strong>How it helped:</strong> p95 latency dropped from 800ms to 120ms. Recall on typo queries went from 34% to 89%. Swahili queries from 12% to 91%. Zero MongoDB load during searches. I learned search isn't a library you import — it's trade-offs you make for your specific data.</p>
@@ -136,7 +313,7 @@
       <hr class="section-divider">
 
       <section id="indexing">
-        <h2>Database Indexing</h2>
+        <h2>Indexing</h2>
         <p>Even with the custom search index, some MongoDB queries were slow. The culprit was missing indexes — I was scanning full collections for common patterns.</p>
         <p><strong>What I built:</strong> Learned to read <code>explain()</code> output. Added compound indexes for actual query patterns: <code>{store_id: 1, category_id: 1, price: 1}</code> for store-category lookups, <code>{updated_at: -1}</code> for freshness sorting, <code>2dsphere</code> for geospatial "stores near me" queries.</p>
         <p><strong>How it helped:</strong> Queries that took seconds now take milliseconds. More importantly, I learned indexing isn't optimization — it's correctness. Without the right indexes, queries don't just run slow; they consume resources that cascade into timeouts and OOM kills.</p>
@@ -145,7 +322,7 @@
       <hr class="section-divider">
 
       <section id="cicd">
-        <h2>Setting Up CI/CD Workflows</h2>
+        <h2>CI/CD</h2>
         <p>For six months I deployed manually: SSH, <code>git pull</code>, <code>docker compose up -d</code>. Scrapers ran when I remembered. Then a site changed its HTML and I forgot to run a scraper for three days — prices went stale.</p>
         <p><strong>What I built:</strong> GitHub Actions with a self-hosted runner on the VPS. On push to main: run tests, build images, deploy via webhook (<code>git pull</code> → build → health checks → rollback on failure). Scrapers run as scheduled workflows: daily full scrapes, 3x/day for volatile categories, promo detection triggers immediate re-scrape.</p>
         <p><strong>How it helped:</strong> No more SSH for deployments. The git history is the deployment log. Every change is small, testable, and reversible. Scrapers run on schedule without me thinking about them.</p>
@@ -153,8 +330,8 @@
 
       <hr class="section-divider">
 
-      <section id="rest-apis">
-        <h2>RESTful APIs</h2>
+      <section id="apis">
+        <h2>APIs</h2>
         <p>Early endpoints mirrored MongoDB collections: <code>GET /products?store=naivas&amp;category=dairy</code>. Brittle — frontend changes broke the bot, adding Telegram meant duplicating logic.</p>
         <p><strong>What I built:</strong> Rewrote around use cases, not tables. <code>GET /api/v1/search?q=milk&amp;lat=-1.29&amp;lng=36.82&amp;radius=5</code>, <code>GET /api/v1/basket/optimize?items=milk,bread,eggs&amp;budget=500</code>, <code>GET /api/v1/products/{id}/price-history</code>. Versioned from day one (<code>/api/v1/</code>). OpenAPI spec from code. Pydantic validation. Consistent error envelope: <code>{error: {code, message, details}}</code>. Rate limiting per endpoint.</p>
         <p><strong>How it helped:</strong> Adding Telegram inline queries meant routing to the same <code>/search</code> endpoint — no logic changes. Price alerts reused the basket optimizer's freshness guarantees. The API hides the database schema and exposes intent.</p>
@@ -163,7 +340,7 @@
       <hr class="section-divider">
 
       <section id="rag">
-        <h2>Implementing RAG</h2>
+        <h2>RAG</h2>
         <p>Users started asking questions, not queries: <code>"si ununue maziwa na sukari, nitakwenda duka gani?"</code> (Sheng: "don't buy milk and sugar, which store should I go to?"). They wanted reasoning — best basket total, whether driving further is worth it, alternatives when something's out of stock.</p>
         <p><strong>What I built:</strong> A retrieval pipeline: intent classifier → query rewriter (entities, categories, synonyms, constraints) → hybrid search (trigram index + vector embeddings in RediSearch, merged via reciprocal rank fusion) → prompt builder (structured context table with product, store, price, unit, timestamp, distance) → LLM with guardrails (every price cites a row, stale data warns, out-of-stock excluded but logged).</p>
         <p><strong>How it helped:</strong> The bot answers questions with verified, current prices — no hallucination. The engineering is in retrieval precision and citation discipline. Cost is ~$0.002/query. I learned RAG isn't "add a vector DB" — it's grounding every generated token to a verified source.</p>
@@ -237,7 +414,7 @@
       <section id="code-resources">
         <h2>Code &amp; Resources</h2>
         <p>The implementation is open source (still messy, still evolving):</p>
-        <pre><code>git clone https://github.com/Newton-Mogaka/price-poa</code></pre>
+        <p><code>git clone https://github.com/Newton-Mogaka/price-poa</code></p>
         <p>Repository structure:</p>
         <ul>
           <li><code>whatsapp_bot/</code> — WhatsApp Business API webhook handler, session management</li>
@@ -262,7 +439,7 @@
     <section class="post-social-share">
       <h3>Share this post</h3>
       <div class="social-links">
-        <a href="https://twitter.com/intent/tweet?text=Building%20PricePoa:%20Learning%20to%20Build%20a%20Web%20Service%20the%20Hard%20Way&url=https://mogaka.com/blog/pricepoa.html" aria-label="Share on X" target="_blank" rel="noopener">X</a>
+        <a href="https://twitter.com/intent/tweet?text=Building%20PricePoa:%20How%20to%20Build%20a%20Web%20Service%20from%20Scratch&url=https://mogaka.com/blog/pricepoa.html" aria-label="Share on X" target="_blank" rel="noopener">X</a>
         <a href="https://www.linkedin.com/sharing/share-offsite/?url=https://mogaka.com/blog/pricepoa.html" aria-label="Share on LinkedIn" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://www.facebook.com/sharer/sharer.php?u=https://mogaka.com/blog/pricepoa.html" aria-label="Share on Facebook" target="_blank" rel="noopener">Facebook</a>
       </div>
