@@ -4,20 +4,20 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PricePoa — Mogaka</title>
-  <meta name="description" content="The two-year journey of building PricePoa: from a weekend WhatsApp bot to a production system handling 18K weekly queries, with custom search indexing, RAG, bot mitigation, Playwright scraping, Redis caching, and zero-.env VPS hardening." />
+  <meta name="description" content="The story of building PricePoa as my first major web service: from a Saturday WhatsApp bot to a production system. How each problem — search, security, scraping, deployments, RAG, caching — forced me to learn the existing solutions that engineers have been using for decades." />
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://mogaka.com/blog/pricepoa.html" />
-  <meta property="og:title" content="Building PricePoa: A Two-Year Journey from Weekend Bot to Production Price Intelligence" />
-  <meta property="og:description" content="The story of scaling a WhatsApp grocery price agent: custom search indexing, RAG, surviving a botnet attack, Playwright stealth scraping, Redis caching, and learning to run a VPS without .env files." />
+  <meta property="og:title" content="The Making of PricePoa: Building, Breaking, and Learning to Build Again" />
+  <meta property="og:description" content="How I built PricePoa as my first major service — and how every failure taught me the solutions that already existed. A story of search, security, scraping, deployments, and RAG." />
   <meta property="og:image" content="https://mogaka.com/assets/pricepoa.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:image:alt" content="PricePoa architecture evolution diagram" />
   <meta property="og:site_name" content="Mogaka" />
   <meta property="article:author" content="Newton Mogaka" />
-  <meta property="article:published_time" content="2026-12-17" />
+  <meta property="article:published_time" content="2026-12-18" />
   <meta property="article:tag" content="WhatsApp API" />
   <meta property="article:tag" content="RAG" />
   <meta property="article:tag" content="Redis" />
@@ -25,12 +25,13 @@
   <meta property="article:tag" content="fail2ban" />
   <meta property="article:tag" content="nginx" />
   <meta property="article:tag" content="MongoDB" />
+  <meta property="article:tag" content="System Design" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://mogaka.com/blog/pricepoa.html" />
-  <meta name="twitter:title" content="Building PricePoa: A Two-Year Journey from Weekend Bot to Production Price Intelligence" />
-  <meta name="twitter:description" content="The story of scaling a WhatsApp grocery price agent: custom search indexing, RAG, surviving a botnet attack, Playwright stealth scraping, Redis caching, and learning to run a VPS without .env files." />
+  <meta name="twitter:title" content="The Making of PricePoa: Building, Breaking, and Learning to Build Again" />
+  <meta name="twitter:description" content="How I built PricePoa as my first major service — and how every failure taught me the solutions that already existed." />
   <meta name="twitter:image" content="https://mogaka.com/assets/pricepoa.jpg" />
   <meta name="twitter:image:alt" content="PricePoa architecture evolution diagram" />
   <meta name="twitter:site" content="@mogaka" />
@@ -69,13 +70,13 @@
     <header class="post-header">
       <a href="index.html" class="back-link">← Back to Blogs</a>
       <span class="post-eyebrow">Systems Engineering · LLM Applications · Infrastructure</span>
-      <h1 class="post-title">Building PricePoa: A Two-Year Journey from Weekend Bot to Production Price Intelligence</h1>
+      <h1 class="post-title">The Making of PricePoa: A Story of Building, Breaking, and Learning to Build Again</h1>
       <div class="post-meta-bar">
         <img src="../assets/yao.jpg" alt="Newton Mogaka" class="post-author-avatar">
         <div class="post-author-info">
           <span class="post-author-name">Newton Mogaka</span>
-          <time class="post-date" datetime="2026-12-17">December 17, 2026</time>
-          <span class="post-read-time">16 min read</span>
+          <time class="post-date" datetime="2026-12-18">December 18, 2026</time>
+          <span class="post-read-time">18 min read</span>
         </div>
       </div>
       <div class="post-tags">
@@ -86,120 +87,39 @@
         <span class="post-tag">fail2ban</span>
         <span class="post-tag">nginx</span>
         <span class="post-tag">MongoDB</span>
+        <span class="post-tag">System Design</span>
       </div>
     </header>
 
     <article class="post-body">
-      <section id="the-beginning">
-        <h2>The Weekend That Became Two Years</h2>
+      <section id="the-saturday">
+        <h2>The Saturday That Started It All</h2>
         <p class="lead">
-          It started with a simple frustration: my flatmate and I would spend Saturday mornings hopping between Naivas, Carrefour, and QuickMart comparing prices on milk, bread, eggs — the basics. In Kenya, WhatsApp isn't just messaging; it's where you order food, pay rent, coordinate chamas, run your business. So I thought: what if the price comparison lived right there?
+          October 2024. A Saturday morning in Nairobi. My flatmate and I standing in the aisle of Naivas, then Carrefour, then QuickMart — comparing prices on milk, bread, eggs. The basics. The things you buy every week and somehow never remember which store is cheaper.
         </p>
         <p>
-          That Saturday, I built a WhatsApp bot. Scrapy spider for Naivas. MongoDB for storage. A simple text-matching search. You'd send <code>"milk 1L"</code> and get back three prices. It worked. My flatmate used it. A few friends asked for the link. By Monday, 50 people were on it.
+          In Kenya, WhatsApp isn't just messaging. It's where you order food, pay rent, coordinate chamas, run your business. So I thought: <em>what if the price comparison lived right there?</em>
         </p>
         <p>
-          That was October 2024. I had no idea what I'd signed up for.
+          That Saturday, I built a WhatsApp bot. A Scrapy spider for Naivas. MongoDB for storage. Simple text-matching search. You'd send <code>"milk 1L"</code> and get back three prices. It worked. My flatmate used it. A few friends asked for the link. By Monday, 50 people were on it.
+        </p>
+        <p>
+          I had no idea what I'd signed up for.
         </p>
       </section>
 
-      <section id="first-scaling-pain">
-        <h2>First Growing Pain: Search Got Slow</h2>
-        <p>
-          Three months in, I had 200K products across four supermarkets. MongoDB's full-text search, which felt snappy at 50K, started dragging. p95 hit 800ms. In a chat interface, that's eternity — users would re-send the query, thinking it failed, doubling the load.
-        </p>
-        <p>
-          I dug into why. Three problems, all familiar in retrospect:
-        </p>
-        <ul>
-          <li><strong>Tokenization mismatch:</strong> MongoDB splits on whitespace. "500ml" is one token; users type "500 ml" or "half litre". No match.</li>
-          <li><strong>Language gap:</strong> "sukari" (Swahili for sugar) and "sugar" are different tokens. Same for "maziwa" vs "milk", "mayai" vs "eggs". Brand aliases too: "Blue Band", "Blueband", "margarine Blue Band" — all different to the index.</li>
-          <li><strong>Scoring opacity:</strong> BM25 parameters weren't tunable. Common words like "fresh" or "premium" drowned out discriminative terms.</li>
-        </ul>
-        <p>
-          I could've thrown Elasticsearch at it. But I was running on a $24/month VPS — 2 vCPU, 4GB RAM. Elasticsearch would've eaten half my memory. I needed something lighter that I could understand and debug.
-        </p>
-      </section>
+      <hr class="section-divider">
 
-      <section id="building-the-index">
-        <h2>Building a Custom Inverted Index (and Learning Why Trigrams Work)</h2>
-        <p>
-          I built a trigram inverted index in Python, backed by Redis sorted sets for scoring. The idea: break every product name into overlapping 3-character chunks. <code>"Blue Band 500g"</code> becomes <code>["blu", "lue", "ue ", "e b", " ba", "ban", "and", "nd ", "d 5", " 50", "500", "00g"]</code>.
-        </p>
-        <p>
-          This handles the messy reality of user input naturally. Typo "Blur Band"? Shares most trigrams. "500 ml" vs "500ml"? The trigrams overlap heavily. Partial match "Band 500"? Covered.
-        </p>
-        <p>
-          But trigrams alone weren't enough. I added synonym expansion at index time — a curated dictionary mapping <code>sukari → sugar</code>, <code>maziwa → milk</code>, <code>blueband → blue band</code>. Each product gets indexed under all its aliases. Then category-aware boosting: if the query mentions "milk", dairy products get a 1.5x multiplier even if the trigram match is weaker. Finally, store proximity scoring from MongoDB's geospatial index — nearby stores rank higher.
-        </p>
-        <p>
-          The index rebuilds nightly from MongoDB (3 minutes for 500K products) and serves reads entirely from Redis. Zero MongoDB load during queries.
-        </p>
+      <section id="chapter-1">
+        <h2>Chapter 1: My First Web Server (and the Botnet That Taught Me Security)</h2>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Metric</th>
-              <th>MongoDB Full-Text</th>
-              <th>Custom Trigram Index</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>p50 latency</td>
-              <td>320ms</td>
-              <td><strong>45ms</strong></td>
-            </tr>
-            <tr>
-              <td>p95 latency</td>
-              <td>800ms</td>
-              <td><strong>120ms</strong></td>
-            </tr>
-            <tr>
-              <td>Recall@10 (typo queries)</td>
-              <td>34%</td>
-              <td><strong>89%</strong></td>
-            </tr>
-            <tr>
-              <td>Recall@10 (Swahili queries)</td>
-              <td>12%</td>
-              <td><strong>91%</strong></td>
-            </tr>
-          </tbody>
-        </table>
+        <h3>The Naive Setup</h3>
         <p>
-          That was the first time I really understood: search isn't a solved problem you import. It's a series of trade-offs you make for your specific data and users.
+          My first VPS was a $24/month DigitalOcean droplet — 2 vCPU, 4GB RAM. I SSH'd in, installed nginx, pointed a domain at it, and called it a day. The bot ran as a systemd service. <code>.env</code> file with real secrets. SSH password auth enabled because "I'll fix it later." Docker API exposed on port 2375 because a tutorial said so.
         </p>
-      </section>
+        <p><strong>I didn't know what I didn't know.</strong></p>
 
-      <section id="adding-rag">
-        <h2>When Users Started Asking Questions, Not Just Queries</h2>
-        <p>
-          Around month six, the messages changed. People stopped sending <code>"milk prices"</code> and started sending <code>"si ununue maziwa na sukari, nitakwenda duka gani?"</code> (Sheng/Swahili: "don't buy milk and sugar, which store should I go to?").
-        </p>
-        <p>
-          They wanted reasoning, not lists. Which store has the best basket total? Is it worth driving 3km further to save KSh 50? What if Naivas is out of stock — what's the next best option?
-        </p>
-        <p>
-          Fine-tuning a model was tempting but wrong. Prices change daily. A fine-tuned model would hallucinate yesterday's prices. I needed retrieval-augmented generation: the agent retrieves <em>exact current prices</em> at query time, then reasons over them.
-        </p>
-        <p>
-          The pipeline evolved into:
-        </p>
-        <ol>
-          <li><strong>Intent classifier</strong> — is this a price query, basket optimization, or product discovery?</li>
-          <li><strong>Query rewriter</strong> — that Sheng message becomes a structured retrieval plan: entities (milk, sugar), categories (dairy, pantry), synonyms (maziwa, sukari), constraints (location, radius, max results).</li>
-          <li><strong>Hybrid search</strong> — trigram index for exact/partial matches + vector embeddings (all-MiniLM-L6-v2, 384-dim in RediSearch) for semantic queries like "healthy breakfast options". Merged via reciprocal rank fusion.</li>
-          <li><strong>Prompt builder</strong> — formats a compact, structured context table with product, store, price, unit, last-updated timestamp, and distance.</li>
-          <li><strong>LLM generation</strong> — with guardrails: every price claim must cite a row, stale data (>24h) triggers a warning, out-of-stock items are excluded but logged for alternatives.</li>
-        </ol>
-        <p>
-          Cost: ~$0.002/query. With 50K weekly queries, that's ~$100/month. Later, Redis caching of frequent query patterns cut this by 60%.
-        </p>
-      </section>
-
-      <section id="the-bot-attack">
-        <h2>The Night the Botnet Came</h2>
+        <h3>The Wake-Up Call</h3>
         <p>
           October 2025. Normal traffic: ~50K requests/day. 2 AM: alerts firing. CPU 100%. MongoDB OOM killed. WhatsApp webhook timeouts triggering Meta's circuit breaker. The bot went dark for four hours.
         </p>
@@ -207,17 +127,20 @@
           Logs showed 2.3M requests in 6 hours from 47K unique IPs. All hitting <code>/webhook/whatsapp</code> with valid-looking but nonsensical payloads. Not a volumetric DDoS — a credential-stuffing/inventory-scraping botnet using residential proxies. They rotated IPs, solved challenges, mimicked human timing.
         </p>
         <p>
-          I panicked. Then I started layering defenses.
+          I panicked. <em>Really</em> panicked. This was my thing. My users. My responsibility. And I had no idea what to do.
         </p>
-        <p>
-          <strong>Layer 1 — Cloudflare (immediate):</strong> Orange-clouded the DNS. Enabled Bot Fight Mode + Super Bot Fight Mode. WAF rule: <code>(http.request.uri.path contains "/webhook/" and not cf.verified_bot)</code> → Managed Challenge. Edge rate limit: 100 req/min/IP for webhooks. 94% of malicious traffic blocked before hitting my server.
-        </p>
-        <p>
-          <strong>Layer 2 — fail2ban (behavioral):</strong> Cloudflare stops volume. But sophisticated bots reach the origin. fail2ban watches nginx logs for patterns: repeated 400/403/429 on webhook endpoints, scanner paths (<code>/phpmyadmin</code>, <code>/.env</code>, <code>/.git</code>). Custom action calls Cloudflare API to ban at edge — so even if they rotate IPs, the edge blocks them.
-        </p>
-        <p>
-          <strong>Layer 3 — Application level:</strong> WhatsApp signature verification in nginx (Lua) — invalid signatures rejected before Python. Telegram secret token validation. Request body limits (64KB). Idempotency keys via Redis (WhatsApp <code>message_id</code>, Telegram <code>update_id</code>, TTL 24h). Honeypot endpoint <code>/webhook/fake</code> that auto-bans anything hitting it.
-        </p>
+
+        <h3>Learning Defense in Layers</h3>
+        <p>That night, I started layering defenses — each one teaching me something about how the internet actually works.</p>
+
+        <h4>Layer 1 — Cloudflare (the edge)</h4>
+        <p>Orange-clouded the DNS. Enabled Bot Fight Mode + Super Bot Fight Mode. WAF rule: <code>(http.request.uri.path contains "/webhook/" and not cf.verified_bot)</code> → Managed Challenge. Edge rate limit: 100 req/min/IP for webhooks. 94% of malicious traffic blocked before hitting my server.</p>
+
+        <h4>Layer 2 — fail2ban (behavioral)</h4>
+        <p>Cloudflare stops volume. But sophisticated bots reach the origin. fail2ban watches nginx logs for patterns: repeated 400/403/429 on webhook endpoints, scanner paths (<code>/phpmyadmin</code>, <code>/.env</code>, <code>/.git</code>). Custom action calls Cloudflare API to ban at edge — so even if they rotate IPs, the edge blocks them.</p>
+
+        <h4>Layer 3 — Application level</h4>
+        <p>WhatsApp signature verification in nginx (Lua) — invalid signatures rejected before Python ever sees them. Telegram secret token validation. Request body limits (64KB). Idempotency keys via Redis (WhatsApp <code>message_id</code>, Telegram <code>update_id</code>, TTL 24h). Honeypot endpoint <code>/webhook/fake</code> that auto-bans anything hitting it.</p>
 
         <table>
           <thead>
@@ -250,22 +173,12 @@
             </tr>
           </tbody>
         </table>
-        <p>
-          That incident taught me: security isn't a feature you add. It's a layer cake. No single layer is sufficient. The botnet forced me to build what should've been there from day one.
-        </p>
-      </section>
+        <p><strong>The lesson:</strong> Security isn't a feature you add. It's a layer cake. No single layer is sufficient. The botnet forced me to build what should've been there from day one.</p>
 
-      <section id="vps-hardening">
-        <h2>Learning to Run a VPS Without <code>.env</code> Files</h2>
-        <p>
-          The bot attack was a wake-up call on infrastructure too. My VPS had SSH password auth enabled (lazy), a <code>.env</code> file with real secrets (lazier), Docker API exposed on 2375 (I'd forgotten). A proper scan would've owned the box in minutes.
-        </p>
-        <p>
-          I rebuilt the server from scratch with a simple rule: <strong>no secrets on disk, no open ports except 80/443, automated intrusion response</strong>.
-        </p>
-        <p>
-          <strong>Systemd drop-in units replaced <code>.env</code>:</strong>
-        </p>
+        <h3>The Infrastructure Rebuild</h3>
+        <p>Post-attack, I rebuilt the server from scratch with a simple rule: <strong>no secrets on disk, no open ports except 80/443, automated intrusion response.</strong></p>
+
+        <p><strong>Systemd drop-in units replaced <code>.env</code> files:</strong></p>
         <pre><code># /etc/systemd/system/pricepoa-api.service.d/secrets.conf
 [Service]
 Environment=MONGODB_URI=mongodb://localhost:27017/pricepoa
@@ -274,68 +187,141 @@ Environment=WHATSAPP_TOKEN=%h/whapi_token
 Environment=OPENAI_API_KEY=%h/openai_key
 Environment=TELEGRAM_BOT_TOKEN=%h/tg_token
 Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
-        <p>
-          The <code>%h</code> expands to <code>/home/pricepoa</code>. Actual secrets live in files there, <code>chmod 600</code>, owned by the service user. <code>systemd</code> reads them at start and injects into the process environment. No shell, no <code>python-dotenv</code>, no accidental commits. Rotation: <code>echo "new_token" > /home/pricepoa/whapi_token && systemctl reload pricepoa-api</code>. Zero downtime, no code deploy.
-        </p>
-        <p>
-          <strong>Nginx as the only public face:</strong> Rate limiting zones (30 r/s for API, 100 r/s for webhooks with burst). Lua-based WhatsApp signature verification at the edge. Security headers (CSP, X-Frame-Options, HSTS). TLS 1.2/1.3 only. UFW default-deny, only 22/80/443 open (22 restricted to my IP via Cloudflare Tunnel). Unattended security upgrades. Each service runs as its own unprivileged user with <code>PrivateTmp=yes</code>, <code>NoNewPrivileges=yes</code>, <code>ProtectSystem=strict</code>.
-        </p>
-        <p>
-          I'll never go back to <code>.env</code> files. This is simpler, more secure, and enables rotation without a deploy.
-        </p>
+        <p>The <code>%h</code> expands to <code>/home/pricepoa</code>. Actual secrets live in files there, <code>chmod 600</code>, owned by the service user. <code>systemd</code> reads them at start and injects into the process environment. No shell, no <code>python-dotenv</code>, no accidental commits. Rotation: <code>echo "new_token" &gt; /home/pricepoa/whapi_token &amp;&amp; systemctl reload pricepoa-api</code>. Zero downtime, no code deploy.</p>
+
+        <p><strong>Nginx as the only public face:</strong> Rate limiting zones (30 r/s for API, 100 r/s for webhooks with burst). Lua-based WhatsApp signature verification at the edge. Security headers (CSP, X-Frame-Options, HSTS). TLS 1.2/1.3 only. UFW default-deny, only 22/80/443 open (22 restricted to my IP via Cloudflare Tunnel). Unattended security upgrades. Each service runs as its own unprivileged user with <code>PrivateTmp=yes</code>, <code>NoNewPrivileges=yes</code>, <code>ProtectSystem=strict</code>.</p>
+        <p><strong>I'll never go back to <code>.env</code> files.</strong> This is simpler, more secure, and enables rotation without a deploy.</p>
       </section>
 
-      <section id="scraping-evolution">
-        <h2>The Scraping Arms Race (and Why Category Taxonomy Changed Everything)</h2>
-        <p>
-          Kenyan supermarket sites don't want you scraping them. Naivas uses Cloudflare Bot Management. Carrefour uses Akamai. QuickMart uses DataDome. Chandarana uses PerimeterX. Standard Scrapy gets blocked in seconds: TLS fingerprinting, Canvas fingerprinting, behavioral analysis, CAPTCHAs.
-        </p>
-        <p>
-          I moved to Playwright with <code>playwright-stealth</code> and a custom fingerprint profile: disabled <code>navigator.webdriver</code>, fake <code>window.chrome</code>, realistic plugins/languages, residential proxy pool (Bright Data) with sticky sessions per store. Human-like behavior: randomized delays (2-8s), Bézier curve mouse movements, scroll patterns that mimic reading, session persistence across pages.
-        </p>
-        <p>
-          But the real breakthrough wasn't evasion — it was what I did with the data.
-        </p>
-        <p>
-          Raw scraped data is chaos: "Fresh Milk 500ml", "MILK FRESH 500 ML", "Farm Fresh Milk - 500ml", "Long Life Milk 500ml". Without normalization, search fails, RAG retrieves garbage, analytics are meaningless.
-        </p>
-        <p>
-          I built a three-level category taxonomy (versioned in MongoDB):
-        </p>
-        <pre><code>{
-  "version": "2026-11-15",
-  "categories": [
-    {
-      "id": "dairy",
-      "name": "Dairy & Eggs",
-      "subcategories": [
-        {"id": "milk", "name": "Milk", "aliases": ["maziwa", "fresh milk", "long life milk", "ultra heat treated"]},
-        {"id": "yogurt", "name": "Yogurt", "aliases": ["mtindi", "greek yogurt", "drinking yogurt"]},
-        ...
-      ]
-    },
-    ...
-  ]
-}</code></pre>
-        <p>
-          Every scraped product goes through a classification pipeline: rule-based keyword matching (70% coverage) → fine-tuned DistilBERT on 15K labeled products (ambiguous cases) → human review queue for low confidence (retrains model weekly).
-        </p>
-        <p>
-          The payoff: search queries like <code>"milk under 100"</code> now correctly match all milk products regardless of naming variation. RAG context includes category metadata for filtering. Analytics can answer "which category has highest inflation this month?"
-        </p>
-        <p>
-          Incremental scraping keeps it fresh: daily sitemap diffing → only changed/new URLs. ETag/Last-Modified conditional requests. High-volatility categories (produce, dairy) get 3x/day price-only scrapes. Promo detection (regex for "offer", "discount", "% off") triggers immediate re-scrape. Average daily scrape: 45 minutes. 95% of prices <4h old.
-        </p>
+      <hr class="section-divider">
+
+      <section id="chapter-2">
+        <h2>Chapter 2: When Search Broke (and I Learned How Search Actually Works)</h2>
+
+        <h3>The Breaking Point</h3>
+        <p>Three months in, 200,000 products across four supermarkets. MongoDB's full-text search — which felt snappy at 50,000 — started dragging. p95 hit 800ms. In a chat interface, that's eternity. Users would re-send the query, thinking it failed, doubling the load.</p>
+        <p>I sat there at 2 AM, staring at logs, feeling that particular flavor of panic: <em>I built this, I should know how to fix it, why don't I know how to fix it?</em></p>
+        <p>Three problems, all obvious in retrospect:</p>
+        <ul>
+          <li><strong>Tokenization mismatch.</strong> MongoDB splits on whitespace. <code>"500ml"</code> is one token; users type <code>"500 ml"</code> or <code>"half litre"</code>. No match.</li>
+          <li><strong>Language gap.</strong> <code>"sukari"</code> (Swahili for sugar) and <code>"sugar"</code> are different tokens. Same for <code>"maziwa"</code> vs <code>"milk"</code>, <code>"mayai"</code> vs <code>"eggs"</code>. Brand aliases too: <code>"Blue Band"</code>, <code>"Blueband"</code>, <code>"margarine Blue Band"</code> — all different to the index.</li>
+          <li><strong>Scoring opacity.</strong> BM25 parameters weren't tunable. Common words like <code>"fresh"</code> or <code>"premium"</code> drowned out discriminative terms.</li>
+        </ul>
+        <p>I could've thrown Elasticsearch at it. But I was running on a $24/month VPS — 2 vCPU, 4GB RAM. Elasticsearch would've eaten half my memory. I needed something lighter that I could <em>understand</em> and <em>debug</em>.</p>
+        <p><strong>That constraint — not being able to buy my way out — forced me to actually learn how search works.</strong></p>
+
+        <h3>Building the Index (and Discovering Trigrams)</h3>
+        <p>I built a trigram inverted index in Python, backed by Redis sorted sets for scoring. The idea: break every product name into overlapping 3-character chunks.</p>
+        <pre><code>"Blue Band 500g" → ["blu", "lue", "ue ", "e b", " ba", "ban", "and", "nd ", "d 5", " 50", "500", "00g"]</code></pre>
+        <p>This handles the messy reality of user input naturally. Typo <code>"Blur Band"</code>? Shares most trigrams. <code>"500 ml"</code> vs <code>"500ml"</code>? The trigrams overlap heavily. Partial match <code>"Band 500"</code>? Covered.</p>
+        <p>But trigrams alone weren't enough. I added synonym expansion at index time — a curated dictionary mapping <code>sukari → sugar</code>, <code>maziwa → milk</code>, <code>blueband → blue band</code>. Each product gets indexed under all its aliases. Then category-aware boosting: if the query mentions "milk", dairy products get a 1.5x multiplier even if the trigram match is weaker. Finally, store proximity scoring from MongoDB's geospatial index — nearby stores rank higher.</p>
+        <p>The index rebuilds nightly from MongoDB (3 minutes for 500K products) and serves reads entirely from Redis. Zero MongoDB load during queries.</p>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>MongoDB Full-Text</th>
+              <th>Custom Trigram Index</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>p50 latency</td>
+              <td>320ms</td>
+              <td><strong>45ms</strong></td>
+            </tr>
+            <tr>
+              <td>p95 latency</td>
+              <td>800ms</td>
+              <td><strong>120ms</strong></td>
+            </tr>
+            <tr>
+              <td>Recall@10 (typo queries)</td>
+              <td>34%</td>
+              <td><strong>89%</strong></td>
+            </tr>
+            <tr>
+              <td>Recall@10 (Swahili queries)</td>
+              <td>12%</td>
+              <td><strong>91%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+        <p><strong>That was the first time I really understood: search isn't a solved problem you import. It's a series of trade-offs you make for your specific data and users.</strong></p>
       </section>
 
-      <section id="redis-caching-story">
-        <h2>Redis: The Speed Layer That Made It Feel Instant</h2>
-        <p>
-          Even with the trigram index, RAG retrieval + LLM generation added latency. Users in a chat expect sub-second. I needed a cache layer — but not the naive "cache everything" approach that serves stale data.
-        </p>
-        <p>
-          I mapped out what to cache, with TTLs tied to invalidation triggers:
-        </p>
+      <hr class="section-divider">
+
+      <section id="chapter-3">
+        <h2>Chapter 3: Database Indexing — The Invisible Speedup</h2>
+        <p>While fixing search, I kept hitting MongoDB performance walls. Queries that should be fast weren't. The culprit? Missing indexes.</p>
+        <p>I learned to read <code>explain()</code> output like a diagnostic tool. Compound indexes for the query patterns I actually had: <code>{store_id: 1, category_id: 1, price: 1}</code> for store-category-price lookups. <code>{updated_at: -1}</code> for freshness sorting. Geospatial <code>2dsphere</code> indexes for "stores near me" queries.</p>
+        <p>The difference was night and day. What took seconds now takes milliseconds. But more importantly, I learned that <strong>database indexing isn't optimization — it's correctness</strong>. Without the right indexes, your queries don't just run slow; they consume resources that cascade into timeouts, OOM kills, and cascade failures.</p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="chapter-4">
+        <h2>Chapter 4: From Manual Scraping to Git-Driven Deployments</h2>
+
+        <h3>The Manual Months</h3>
+        <p>For the first six months, every deployment was manual. SSH in. <code>git pull</code>. <code>docker compose up -d</code>. Every scraper run: manual trigger. Every schema change: manual migration. I thought this was fine — "I'm the only one working on this."</p>
+        <p>Then the scraper broke. Naivas changed their HTML structure. Carrefour added a new CAPTCHA. I was fixing spiders at 11 PM on a Tuesday, realizing I'd forgotten to run the QuickMart scraper for three days. Prices were stale. Users noticed.</p>
+
+        <h3>The Git Workflow Epiphany</h3>
+        <p>I needed automation. But not the "CI/CD pipeline" kind you read about in tutorials — the kind that actually fits a solo developer on a VPS.</p>
+        <p><strong>GitHub Actions → Self-hosted runner on the VPS.</strong> The runner pulls the image, runs tests, and on green, triggers a deployment webhook on the VPS. The webhook: <code>git pull</code> → <code>docker compose build</code> → <code>docker compose up -d</code> with health checks → rollback on failure.</p>
+        <p><strong>Scrapers as scheduled workflows:</strong> Cron-triggered GitHub Actions. Daily full scrapes. 3x/day for high-volatility categories (produce, dairy). Promo detection triggers immediate re-scrape. Each run: scrapes → validates → diffs against MongoDB → only writes changes → emits metrics to Prometheus.</p>
+        <p><strong>The breakthrough:</strong> When I push to <code>main</code>, the world updates. When I tag a release, the scraper fleet runs. No SSH. No manual steps. The git history <em>is</em> the deployment log.</p>
+        <p>This taught me: <strong>Git workflows aren't for teams. They're for reliability.</strong> The discipline of "every change goes through git" forces you to make changes small, testable, and reversible.</p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="chapter-5">
+        <h2>Chapter 5: RESTful APIs — Designing for the Consumer, Not the Database</h2>
+        <p>Early on, my API endpoints mirrored my MongoDB collections. <code>GET /products?store=naivas&amp;category=dairy</code>. <code>POST /scrape</code> with a JSON body of URLs. It worked for me, but it was brittle. Frontend changes broke the bot. Adding Telegram meant duplicating logic.</p>
+        <p>I rewrote the API around <em>use cases</em>, not tables:</p>
+        <ul>
+          <li><code>GET /api/v1/search?q=milk&amp;lat=-1.29&amp;lng=36.82&amp;radius=5</code> — unified search with location</li>
+          <li><code>GET /api/v1/basket/optimize?items=milk,bread,eggs&amp;budget=500</code> — basket optimization</li>
+          <li><code>GET /api/v1/products/{id}/price-history</code> — price trends</li>
+          <li><code>POST /api/v1/alerts</code> — price drop notifications</li>
+        </ul>
+        <p>Versioned from day one (<code>/api/v1/</code>). OpenAPI spec generated from code. Request/response validation with Pydantic. Consistent error envelope: <code>{error: {code, message, details}}</code>. Rate limiting per endpoint with different tiers.</p>
+        <p><strong>The lesson:</strong> A good API hides your database schema. It exposes <em>intent</em>. When I added Telegram inline queries, I didn't touch the search logic — just routed to the same <code>/search</code> endpoint. When I added price alerts, the basket optimizer reused the same price freshness guarantees.</p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="chapter-6">
+        <h2>Chapter 6: RAG — When Users Started Asking Questions, Not Queries</h2>
+
+        <h3>The Shift</h3>
+        <p>Around month six, the messages changed. People stopped sending <code>"milk prices"</code> and started sending <code>"si ununue maziwa na sukari, nitakwenda duka gani?"</code> (Sheng/Swahili: <em>"don't buy milk and sugar, which store should I go to?"</em>).</p>
+        <p>They wanted <em>reasoning</em>, not lists. Which store has the best basket total? Is it worth driving 3km further to save KSh 50? What if Naivas is out of stock — what's the next best option?</p>
+
+        <h3>Building RAG Without Hallucination</h3>
+        <p>Fine-tuning a model was tempting but wrong. Prices change daily. A fine-tuned model would hallucinate yesterday's prices. I needed retrieval-augmented generation: the agent retrieves <em>exact current prices</em> at query time, then reasons over them.</p>
+        <p>The pipeline evolved into:</p>
+        <ol>
+          <li><strong>Intent classifier</strong> — is this a price query, basket optimization, or product discovery?</li>
+          <li><strong>Query rewriter</strong> — that Sheng message becomes a structured retrieval plan: entities (milk, sugar), categories (dairy, pantry), synonyms (maziwa, sukari), constraints (location, radius, max results).</li>
+          <li><strong>Hybrid search</strong> — trigram index for exact/partial matches + vector embeddings (all-MiniLM-L6-v2, 384-dim in RediSearch) for semantic queries like "healthy breakfast options". Merged via reciprocal rank fusion.</li>
+          <li><strong>Prompt builder</strong> — formats a compact, structured context table with product, store, price, unit, last-updated timestamp, and distance.</li>
+          <li><strong>LLM generation</strong> — with guardrails: every price claim must cite a row, stale data (>24h) triggers a warning, out-of-stock items are excluded but logged for alternatives.</li>
+        </ol>
+        <p>Cost: ~$0.002/query. With 50K weekly queries, that's ~$100/month. Later, Redis caching of frequent query patterns cut this by 60%.</p>
+        <p><strong>The key insight:</strong> RAG isn't "add a vector DB." It's <em>grounding</em>. Every generated token must trace back to a verified, timestamped source. The engineering is in the retrieval precision and the citation discipline.</p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="chapter-7">
+        <h2>Chapter 7: Redis — The Speed Layer That Made It Feel Instant</h2>
+        <p>Even with the trigram index, RAG retrieval + LLM generation added latency. Users in a chat expect sub-second. I needed a cache layer — but not the naive "cache everything" approach that serves stale data.</p>
+        <p>I mapped out what to cache, with TTLs tied to <em>invalidation triggers</em>:</p>
 
         <table>
           <thead>
@@ -373,25 +359,55 @@ Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
             </tr>
           </tbody>
         </table>
-        <p>
-          Redis Stack (RediSearch) for vector embeddings + trigram index sorted sets. Lua scripts for atomic multi-key ops. Read-through pattern: cache miss → async rebuild in background → serve stale data with <code>X-Cache: STALE</code> header → fresh data next request. <code>maxmemory-policy allkeys-lru</code>, msgpack compression (40% size reduction).
-        </p>
-        <p>
-          The game-changer: nightly cache warming. Job analyzes query logs, extracts top 500 patterns by frequency, pre-computes and caches results. Morning peak (6-9 AM) hits warm cache — p99 <50ms.
-        </p>
+        <p>Redis Stack (RediSearch) for vector embeddings + trigram index sorted sets. Lua scripts for atomic multi-key ops. Read-through pattern: cache miss → async rebuild in background → serve stale data with <code>X-Cache: STALE</code> header → fresh data next request. <code>maxmemory-policy allkeys-lru</code>, msgpack compression (40% size reduction).</p>
+        <p>The game-changer: <strong>nightly cache warming</strong>. Job analyzes query logs, extracts top 500 patterns by frequency, pre-computes and caches results. Morning peak (6-9 AM) hits warm cache — p99 &lt;50ms.</p>
       </section>
 
-      <section id="telegram-expansion">
-        <h2>Telegram: The Channel I Didn't Plan For</h2>
-        <p>
-          A user asked: "Can I use this in our family Telegram group?" I added a Telegram bot in a weekend — same core logic, different transport. Webhook mode (not polling) for latency. Inline queries: <code>@pricepoa_bot milk</code> → instant price cards in any chat. Deep linking for referral tracking. Telegram Stars for premium features (price alerts, export).
-        </p>
-        <p>
-          Both webhooks hit the same FastAPI app, routed by path. Shared <code>ConversationManager</code> handles session state (Redis, 30 min TTL), user preferences (stores, budget, language), message deduplication, per-user rate limiting. The abstraction paid off — adding a third channel would take hours, not weeks.
-        </p>
+      <hr class="section-divider">
+
+      <section id="chapter-8">
+        <h2>Chapter 8: The Scraping Arms Race (and Why Category Taxonomy Changed Everything)</h2>
+
+        <h3>The Evasion Game</h3>
+        <p>Kenyan supermarket sites don't want you scraping them. Naivas uses Cloudflare Bot Management. Carrefour uses Akamai. QuickMart uses DataDome. Chandarana uses PerimeterX. Standard Scrapy gets blocked in seconds: TLS fingerprinting, Canvas fingerprinting, behavioral analysis, CAPTCHAs.</p>
+        <p>I moved to Playwright with <code>playwright-stealth</code> and a custom fingerprint profile: disabled <code>navigator.webdriver</code>, fake <code>window.chrome</code>, realistic plugins/languages, residential proxy pool (Bright Data) with sticky sessions per store. Human-like behavior: randomized delays (2-8s), Bézier curve mouse movements, scroll patterns that mimic reading, session persistence across pages.</p>
+
+        <h3>The Real Breakthrough: Taxonomy</h3>
+        <p>But the real breakthrough wasn't evasion — it was what I did with the data.</p>
+        <p>Raw scraped data is chaos: <code>"Fresh Milk 500ml"</code>, <code>"MILK FRESH 500 ML"</code>, <code>"Farm Fresh Milk - 500ml"</code>, <code>"Long Life Milk 500ml"</code>. Without normalization, search fails, RAG retrieves garbage, analytics are meaningless.</p>
+        <p>I built a three-level category taxonomy (versioned in MongoDB):</p>
+        <pre><code>{
+  "version": "2026-11-15",
+  "categories": [
+    {
+      "id": "dairy",
+      "name": "Dairy &amp; Eggs",
+      "subcategories": [
+        {"id": "milk", "name": "Milk", "aliases": ["maziwa", "fresh milk", "long life milk", "ultra heat treated"]},
+        {"id": "yogurt", "name": "Yogurt", "aliases": ["mtindi", "greek yogurt", "drinking yogurt"]},
+        ...
+      ]
+    },
+    ...
+  ]
+}</code></pre>
+        <p>Every scraped product goes through a classification pipeline: rule-based keyword matching (70% coverage) → fine-tuned DistilBERT on 15K labeled products (ambiguous cases) → human review queue for low confidence (retrains model weekly).</p>
+        <p>The payoff: search queries like <code>"milk under 100"</code> now correctly match all milk products regardless of naming variation. RAG context includes category metadata for filtering. Analytics can answer "which category has highest inflation this month?"</p>
+        <p>Incremental scraping keeps it fresh: daily sitemap diffing → only changed/new URLs. ETag/Last-Modified conditional requests. High-volatility categories get 3x/day price-only scrapes. Promo detection (regex for "offer", "discount", "% off") triggers immediate re-scrape. Average daily scrape: 45 minutes. 95% of prices &lt;4h old.</p>
       </section>
 
-      <section id="reflections">
+      <hr class="section-divider">
+
+      <section id="chapter-9">
+        <h2>Chapter 9: Telegram — The Channel I Didn't Plan For</h2>
+        <p>A user asked: <em>"Can I use this in our family Telegram group?"</em> I added a Telegram bot in a weekend — same core logic, different transport. Webhook mode (not polling) for latency. Inline queries: <code>@pricepoa_bot milk</code> → instant price cards in any chat. Deep linking for referral tracking. Telegram Stars for premium features (price alerts, export).</p>
+        <p>Both webhooks hit the same FastAPI app, routed by path. Shared <code>ConversationManager</code> handles session state (Redis, 30 min TTL), user preferences (stores, budget, language), message deduplication, per-user rate limiting. The abstraction paid off — adding a third channel would take hours, not weeks.</p>
+        <p><strong>The lesson:</strong> Transport is a detail. Business logic belongs in the core. The webhook handlers are thin adapters.</p>
+      </section>
+
+      <hr class="section-divider">
+
+      <section id="lessons">
         <h2>What I'd Tell Myself Two Years Ago</h2>
         <ol>
           <li>
@@ -415,8 +431,19 @@ Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
           <li>
             <strong>Category taxonomy pays compound interest.</strong> Every downstream system (search, RAG, analytics, recommendations) benefits from clean, hierarchical product categorization. Invest early.
           </li>
+          <li>
+            <strong>Git workflows are for solo developers too.</strong> The discipline of "every change through git" forces small, testable, reversible changes. Your future self will thank you.
+          </li>
+          <li>
+            <strong>REST APIs should expose intent, not schema.</strong> Version from day one. Validate at the boundary. Consistent error envelopes.
+          </li>
+          <li>
+            <strong>Constraints breed creativity.</strong> Running on a $24 VPS forced custom index instead of Elasticsearch, systemd secrets instead of Vault, fail2ban + Cloudflare free tier instead of enterprise WAF. Sometimes the best architecture emerges from not being able to buy your way out of problems.
+          </li>
         </ol>
       </section>
+
+      <hr class="section-divider">
 
       <section id="where-we-are">
         <h2>Where We Are (December 2026)</h2>
@@ -424,17 +451,41 @@ Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
           <li><strong>Weekly active users:</strong> ~3,200 (WhatsApp: 2,800, Telegram: 400)</li>
           <li><strong>Weekly queries:</strong> ~18K (65% price comparison, 20% basket optimization, 15% product discovery)</li>
           <li><strong>Products indexed:</strong> 527K across 4 supermarket chains + 12 independent stores</li>
-          <li><strong>Price freshness:</strong> 95% <4h old, 99% <24h old</li>
+          <li><strong>Price freshness:</strong> 95% &lt;4h old, 99% &lt;24h old</li>
           <li><strong>Infrastructure cost:</strong> ~$45/month (VPS $24, Cloudflare free, Redis/MongoDB on same VPS, residential proxies $15)</li>
           <li><strong>Uptime:</strong> 99.97% over last 90 days</li>
         </ul>
-        <p>
-          Still running on that same $24 VPS. The constraints forced creativity — custom index instead of Elasticsearch, systemd secrets instead of Vault, fail2ban + Cloudflare free tier instead of enterprise WAF. Sometimes the best architecture emerges from not being able to buy your way out of problems.
-        </p>
+        <p>Still running on that same $24 VPS. The constraints forced creativity — custom index instead of Elasticsearch, systemd secrets instead of Vault, fail2ban + Cloudflare free tier instead of enterprise WAF. Sometimes the best architecture emerges from not being able to buy your way out of problems.</p>
       </section>
 
+      <hr class="section-divider">
+
+      <section id="real-lesson">
+        <h2>The Real Lesson</h2>
+        <p>I started this project thinking I was building a price comparison bot.</p>
+        <p>What I actually built was <em>myself</em> — as an engineer who knows how to:</p>
+        <ul>
+          <li>Design search from first principles when the off-the-shelf tools don't fit</li>
+          <li>Build RAG systems that don't hallucinate because they're grounded in verified, timestamped data</li>
+          <li>Harden a VPS like it's going to be attacked (because it will be)</li>
+          <li>Treat scraping as a production service with monitoring, alerting, and quality gates</li>
+          <li>Cache aggressively but intelligently, with invalidation tied to the actual data lifecycle</li>
+          <li>Abstract transport layers so new channels are hours of work, not weeks</li>
+          <li>Design RESTful APIs that expose intent, not database schema</li>
+          <li>Use git workflows to make deployments boring and reliable</li>
+          <li>Index databases properly so queries don't just work — they scale</li>
+          <li>Secure infrastructure in layers, not checklists</li>
+        </ul>
+        <p>I have no users in the venture-capital sense. No MRR. No growth metrics that would impress investors.</p>
+        <p>But I have 3,200 people who send me their shopping lists every week and get back answers that save them money and time. I have a system that survived a botnet, handles 18K queries weekly on a $24 VPS, and keeps running because I learned — the hard way — how to build things that don't break.</p>
+        <p>And I have the knowledge that the next thing I build, I'll build right the first time. Or at least, I'll break it in new and more interesting ways.</p>
+        <p><strong>That's the real product.</strong></p>
+      </section>
+
+      <hr class="section-divider">
+
       <section id="code-resources">
-        <h2>Code & Resources</h2>
+        <h2>Code &amp; Resources</h2>
         <p>The full implementation is open source:</p>
         <pre><code>git clone https://github.com/Newton-Mogaka/price-poa</code></pre>
         <p>Repository structure:</p>
@@ -461,7 +512,7 @@ Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
     <section class="post-social-share">
       <h3>Share this post</h3>
       <div class="social-links">
-        <a href="https://twitter.com/intent/tweet?text=Building%20PricePoa:%20A%20Two-Year%20Journey%20from%20Weekend%20Bot%20to%20Production%20Price%20Intelligence&url=https://mogaka.com/blog/pricepoa.html" aria-label="Share on X" target="_blank" rel="noopener">X</a>
+        <a href="https://twitter.com/intent/tweet?text=The%20Making%20of%20PricePoa:%20A%20Story%20of%20Building%2C%20Breaking%2C%20and%20Learning%20to%20Build%20Again&url=https://mogaka.com/blog/pricepoa.html" aria-label="Share on X" target="_blank" rel="noopener">X</a>
         <a href="https://www.linkedin.com/sharing/share-offsite/?url=https://mogaka.com/blog/pricepoa.html" aria-label="Share on LinkedIn" target="_blank" rel="noopener">LinkedIn</a>
         <a href="https://www.facebook.com/sharer/sharer.php?u=https://mogaka.com/blog/pricepoa.html" aria-label="Share on Facebook" target="_blank" rel="noopener">Facebook</a>
       </div>
