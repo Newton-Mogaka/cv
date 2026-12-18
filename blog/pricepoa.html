@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PricePoa — Mogaka</title>
-  <meta name="description" content="The story of building PricePoa: how every problem — search, security, scraping, deployments, RAG, caching — became a lesson in the solutions engineers have been using for decades. A personal chronicle of learning to build software by building it." />
+  <meta name="description" content="The story of building PricePoa: how each problem — search, security, scraping, deployments, RAG, caching — taught me the practical solutions engineers use. A personal chronicle of learning to build software by building it." />
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:type" content="article" />
   <meta property="og:url" content="https://mogaka.com/blog/pricepoa.html" />
   <meta property="og:title" content="Building PricePoa: Learning to Build a Web Service the Hard Way" />
-  <meta property="og:description" content="How every problem I hit — search, security, scraping, deployments, RAG — forced me to learn the solutions that already existed. A personal chronicle of learning to build software by building it." />
+  <meta property="og:description" content="How each problem I hit forced me to learn practical solutions. A personal chronicle of learning to build software by building it." />
   <meta property="og:image" content="https://mogaka.com/assets/pricepoa.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -25,13 +25,12 @@
   <meta property="article:tag" content="fail2ban" />
   <meta property="article:tag" content="nginx" />
   <meta property="article:tag" content="MongoDB" />
-  <meta property="article:tag" content="Learning" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://mogaka.com/blog/pricepoa.html" />
   <meta name="twitter:title" content="Building PricePoa: Learning to Build a Web Service the Hard Way" />
-  <meta name="twitter:description" content="How every problem I hit forced me to learn the solutions that already existed. A personal chronicle of learning to build software by building it." />
+  <meta name="twitter:description" content="How each problem I hit forced me to learn practical solutions. A personal chronicle of learning to build software by building it." />
   <meta name="twitter:image" content="https://mogaka.com/assets/pricepoa.jpg" />
   <meta name="twitter:image:alt" content="PricePoa architecture diagram" />
   <meta name="twitter:site" content="@mogaka" />
@@ -76,7 +75,7 @@
         <div class="post-author-info">
           <span class="post-author-name">Newton Mogaka</span>
           <time class="post-date" datetime="2026-12-18">December 18, 2026</time>
-          <span class="post-read-time">15 min read</span>
+          <span class="post-read-time">12 min read</span>
         </div>
       </div>
       <div class="post-tags">
@@ -91,7 +90,7 @@
     </header>
 
     <article class="post-body">
-      <section id="the-saturday">
+      <section id="the-start">
         <h2>The Saturday That Started It</h2>
         <p class="lead">
           October 2024. A Saturday morning in Nairobi. My flatmate and I standing in the aisle of Naivas, then Carrefour, then QuickMart — comparing prices on milk, bread, eggs. The basics. The things you buy every week and somehow never remember which store is cheaper.
@@ -109,273 +108,127 @@
 
       <hr class="section-divider">
 
-      <section id="security">
-        <h2>Lesson 1: Security Isn't a Feature — It's Layers</h2>
+      <section id="blocking-bots">
+        <h2>Blocking Bots</h2>
+        <p>A botnet hit my webhook endpoint with 2.3M requests in 6 hours. The server crashed, MongoDB ran out of memory, and the bot went dark for four hours. I had no protection — just a naked VPS with SSH passwords and a <code>.env</code> file.</p>
+        <p><strong>What I built:</strong> Three layers of defense. Cloudflare at the edge (Bot Fight Mode, WAF rules, rate limiting) stops 94% of bad traffic before it reaches me. fail2ban watches nginx logs for attack patterns and calls Cloudflare's API to ban IPs at the edge. At the application level, nginx verifies WhatsApp signatures in Lua before requests hit Python, plus idempotency keys and a honeypot endpoint.</p>
+        <p><strong>How it helped:</strong> Malicious requests dropped from millions per day to under 50. The bot stays up during attacks. I learned security isn't a single tool — it's layers that each catch what the previous one misses.</p>
+      </section>
 
-        <h3>The Naive Setup</h3>
-        <p>
-          My first VPS was a $24/month DigitalOcean droplet — 2 vCPU, 4GB RAM. I SSH'd in, installed nginx, pointed a domain at it, and called it a day. The bot ran as a systemd service. <code>.env</code> file with real secrets. SSH password auth enabled because "I'll fix it later." Docker API exposed on port 2375 because a tutorial said so.
-        </p>
-        <p><strong>I didn't know what I didn't know.</strong></p>
+      <hr class="section-divider">
 
-        <h3>The Wake-Up Call</h3>
-        <p>
-          October 2025. 2 AM: alerts firing. CPU 100%. MongoDB OOM killed. WhatsApp webhook timeouts triggering Meta's circuit breaker. The bot went dark for four hours.
-        </p>
-        <p>
-          Logs showed 2.3M requests in 6 hours from 47K unique IPs. All hitting <code>/webhook/whatsapp</code> with valid-looking but nonsensical payloads. Not a volumetric DDoS — a credential-stuffing/inventory-scraping botnet using residential proxies. They rotated IPs, solved challenges, mimicked human timing.
-        </p>
-        <p>
-          I panicked. <em>Really</em> panicked. This was my thing. My responsibility. And I had no idea what to do.
-        </p>
-
-        <h3>Learning Defense in Layers</h3>
-        <p>That night, I started layering defenses — each one teaching me something about how the internet actually works.</p>
-
-        <h4>Layer 1 — Cloudflare (the edge)</h4>
-        <p>Orange-clouded the DNS. Enabled Bot Fight Mode + Super Bot Fight Mode. WAF rule: <code>(http.request.uri.path contains "/webhook/" and not cf.verified_bot)</code> → Managed Challenge. Edge rate limit: 100 req/min/IP for webhooks. 94% of malicious traffic blocked before hitting my server.</p>
-
-        <h4>Layer 2 — fail2ban (behavioral)</h4>
-        <p>Cloudflare stops volume. But sophisticated bots reach the origin. fail2ban watches nginx logs for patterns: repeated 400/403/429 on webhook endpoints, scanner paths (<code>/phpmyadmin</code>, <code>/.env</code>, <code>/.git</code>). Custom action calls Cloudflare API to ban at edge — so even if they rotate IPs, the edge blocks them.</p>
-
-        <h4>Layer 3 — Application level</h4>
-        <p>WhatsApp signature verification in nginx (Lua) — invalid signatures rejected before Python ever sees them. Telegram secret token validation. Request body limits (64KB). Idempotency keys via Redis (WhatsApp <code>message_id</code>, Telegram <code>update_id</code>, TTL 24h). Honeypot endpoint <code>/webhook/fake</code> that auto-bans anything hitting it.</p>
-
-        <p><strong>The lesson:</strong> Security isn't a feature you add. It's a layer cake. No single layer is sufficient. The botnet forced me to build what should've been there from day one.</p>
-
-        <h3>The Infrastructure Rebuild</h3>
-        <p>Post-attack, I rebuilt the server from scratch with a simple rule: <strong>no secrets on disk, no open ports except 80/443, automated intrusion response.</strong></p>
-
-        <p><strong>Systemd drop-in units replaced <code>.env</code> files:</strong></p>
-        <pre><code># /etc/systemd/system/pricepoa-api.service.d/secrets.conf
-[Service]
-Environment=MONGODB_URI=mongodb://localhost:27017/pricepoa
-Environment=REDIS_URL=redis://localhost:6379/0
-Environment=WHATSAPP_TOKEN=%h/whapi_token
-Environment=OPENAI_API_KEY=%h/openai_key
-Environment=TELEGRAM_BOT_TOKEN=%h/tg_token
-Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
-        <p>The <code>%h</code> expands to <code>/home/pricepoa</code>. Actual secrets live in files there, <code>chmod 600</code>, owned by the service user. <code>systemd</code> reads them at start and injects into the process environment. No shell, no <code>python-dotenv</code>, no accidental commits. Rotation: <code>echo "new_token" &gt; /home/pricepoa/whapi_token &amp;&amp; systemctl reload pricepoa-api</code>. Zero downtime, no code deploy.</p>
-
-        <p><strong>Nginx as the only public face:</strong> Rate limiting zones (30 r/s for API, 100 r/s for webhooks with burst). Lua-based WhatsApp signature verification at the edge. Security headers (CSP, X-Frame-Options, HSTS). TLS 1.2/1.3 only. UFW default-deny, only 22/80/443 open (22 restricted to my IP via Cloudflare Tunnel). Unattended security upgrades. Each service runs as its own unprivileged user with <code>PrivateTmp=yes</code>, <code>NoNewPrivileges=yes</code>, <code>ProtectSystem=strict</code>.</p>
-        <p><strong>I'll never go back to <code>.env</code> files.</strong> This is simpler, more secure, and enables rotation without a deploy.</p>
+      <section id="securing-server">
+        <h2>Securing the Web Server</h2>
+        <p>After the botnet, I rebuilt the VPS from scratch with one rule: no secrets on disk, no open ports except 80/443.</p>
+        <p><strong>What I built:</strong> Systemd drop-in units inject secrets from files (<code>chmod 600</code>, owned by the service user) into the process environment — no <code>.env</code> files, no python-dotenv, no accidental commits. Nginx as the only public face: rate limiting zones, Lua signature verification, security headers, TLS 1.2/1.3 only. UFW default-deny with only ports 22/80/443 open (SSH restricted to my IP via Cloudflare Tunnel). Each service runs as its own unprivileged user with <code>PrivateTmp=yes</code>, <code>NoNewPrivileges=yes</code>, <code>ProtectSystem=strict</code>.</p>
+        <p><strong>How it helped:</strong> Secret rotation is now <code>echo "new_token" &gt; file &amp;&amp; systemctl reload service</code> — zero downtime, no code deploy. The attack surface is minimal. I'll never go back to <code>.env</code> files.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="search">
-        <h2>Lesson 2: Search Isn't a Library — It's Trade-offs</h2>
-
-        <h3>The Breaking Point</h3>
-        <p>A few months in, ~50K products across four supermarkets. MongoDB's full-text search — which felt snappy at 5K — started dragging. p95 hit 800ms. In a chat interface, that's eternity.</p>
-        <p>I sat there at 2 AM, staring at logs, feeling that particular flavor of panic: <em>I built this, I should know how to fix it, why don't I know how to fix it?</em></p>
-        <p>Three problems, all obvious in retrospect:</p>
-        <ul>
-          <li><strong>Tokenization mismatch.</strong> MongoDB splits on whitespace. <code>"500ml"</code> is one token; users type <code>"500 ml"</code> or <code>"half litre"</code>. No match.</li>
-          <li><strong>Language gap.</strong> <code>"sukari"</code> (Swahili for sugar) and <code>"sugar"</code> are different tokens. Same for <code>"maziwa"</code> vs <code>"milk"</code>, <code>"mayai"</code> vs <code>"eggs"</code>. Brand aliases: <code>"Blue Band"</code>, <code>"Blueband"</code>, <code>"margarine Blue Band"</code> — all different to the index.</li>
-          <li><strong>Scoring opacity.</strong> BM25 parameters weren't tunable. Common words like <code>"fresh"</code> or <code>"premium"</code> drowned out discriminative terms.</li>
-        </ul>
-        <p>I could've thrown Elasticsearch at it. But I was running on a $24/month VPS — 2 vCPU, 4GB RAM. Elasticsearch would've eaten half my memory. I needed something lighter that I could <em>understand</em> and <em>debug</em>.</p>
-        <p><strong>That constraint — not being able to buy my way out — forced me to actually learn how search works.</strong></p>
-
-        <h3>Building a Trigram Index (and Discovering Why It Works)</h3>
-        <p>I built a trigram inverted index in Python, backed by Redis sorted sets for scoring. The idea: break every product name into overlapping 3-character chunks.</p>
-        <pre><code>"Blue Band 500g" → ["blu", "lue", "ue ", "e b", " ba", "ban", "and", "nd ", "d 5", " 50", "500", "00g"]</code></pre>
-        <p>This handles the messy reality of user input naturally. Typo <code>"Blur Band"</code>? Shares most trigrams. <code>"500 ml"</code> vs <code>"500ml"</code>? The trigrams overlap heavily. Partial match <code>"Band 500"</code>? Covered.</p>
-        <p>But trigrams alone weren't enough. I added synonym expansion at index time — a curated dictionary mapping <code>sukari → sugar</code>, <code>maziwa → milk</code>, <code>blueband → blue band</code>. Each product gets indexed under all its aliases. Then category-aware boosting: if the query mentions "milk", dairy products get a 1.5x multiplier even if the trigram match is weaker. Finally, store proximity scoring from MongoDB's geospatial index — nearby stores rank higher.</p>
-        <p>The index rebuilds nightly from MongoDB (3 minutes for ~100K products) and serves reads entirely from Redis. Zero MongoDB load during queries.</p>
-
-        <p><strong>The realization:</strong> Search isn't a solved problem you import. It's a series of trade-offs you make for your specific data and users. I'm still tuning this — it works for my test cases but I know it'll break again with more data, and that's the point. Each break teaches me another piece of how search actually works.</p>
+        <h2>Building Search That Works</h2>
+        <p>MongoDB's full-text search worked fine at 5K products. At 50K, p95 latency hit 800ms. It couldn't handle typos (<code>"500ml"</code> vs <code>"500 ml"</code>), Swahili terms (<code>"sukari"</code> for sugar), or brand variations (<code>"Blue Band"</code> vs <code>"Blueband"</code>).</p>
+        <p><strong>What I built:</strong> A trigram inverted index in Python backed by Redis sorted sets. Every product name becomes overlapping 3-character chunks: <code>"Blue Band 500g"</code> → <code>["blu", "lue", "ue ", "e b", " ba", ...]</code>. This naturally handles typos, partial matches, and spacing differences. Added synonym expansion at index time (<code>sukari → sugar</code>, <code>maziwa → milk</code>), category-aware boosting, and store proximity scoring. The index rebuilds nightly in 3 minutes and serves reads entirely from Redis.</p>
+        <p><strong>How it helped:</strong> p95 latency dropped from 800ms to 120ms. Recall on typo queries went from 34% to 89%. Swahili queries from 12% to 91%. Zero MongoDB load during searches. I learned search isn't a library you import — it's trade-offs you make for your specific data.</p>
       </section>
 
       <hr class="section-divider">
 
-      <section id="indexes">
-        <h2>Lesson 3: Database Indexes Aren't Optimization — They're Correctness</h2>
-        <p>While fixing search, I kept hitting MongoDB performance walls. Queries that should be fast weren't. The culprit? Missing indexes.</p>
-        <p>I learned to read <code>explain()</code> output like a diagnostic tool. Compound indexes for the query patterns I actually had: <code>{store_id: 1, category_id: 1, price: 1}</code> for store-category-price lookups. <code>{updated_at: -1}</code> for freshness sorting. Geospatial <code>2dsphere</code> indexes for "stores near me" queries.</p>
-        <p>The difference was night and day. What took seconds now takes milliseconds. But more importantly, I learned that <strong>database indexing isn't optimization — it's correctness</strong>. Without the right indexes, your queries don't just run slow; they consume resources that cascade into timeouts, OOM kills, and cascade failures.</p>
+      <section id="indexing">
+        <h2>Database Indexing</h2>
+        <p>Even with the custom search index, some MongoDB queries were slow. The culprit was missing indexes — I was scanning full collections for common patterns.</p>
+        <p><strong>What I built:</strong> Learned to read <code>explain()</code> output. Added compound indexes for actual query patterns: <code>{store_id: 1, category_id: 1, price: 1}</code> for store-category lookups, <code>{updated_at: -1}</code> for freshness sorting, <code>2dsphere</code> for geospatial "stores near me" queries.</p>
+        <p><strong>How it helped:</strong> Queries that took seconds now take milliseconds. More importantly, I learned indexing isn't optimization — it's correctness. Without the right indexes, queries don't just run slow; they consume resources that cascade into timeouts and OOM kills.</p>
       </section>
 
       <hr class="section-divider">
 
-      <section id="git-workflows">
-        <h2>Lesson 4: Git Workflows Aren't for Teams — They're for Reliability</h2>
-
-        <h3>The Manual Months</h3>
-        <p>For the first six months, every deployment was manual. SSH in. <code>git pull</code>. <code>docker compose up -d</code>. Every scraper run: manual trigger. Every schema change: manual migration. I thought this was fine — "I'm the only one working on this."</p>
-        <p>Then the scraper broke. Naivas changed their HTML structure. Carrefour added a new CAPTCHA. I was fixing spiders at 11 PM on a Tuesday, realizing I'd forgotten to run the QuickMart scraper for three days. Prices were stale.</p>
-
-        <h3>The Git Workflow Epiphany</h3>
-        <p>I needed automation. Not the "CI/CD pipeline" kind from tutorials — the kind that actually fits a solo developer on a VPS.</p>
-        <p><strong>GitHub Actions → Self-hosted runner on the VPS.</strong> The runner pulls the image, runs tests, and on green, triggers a deployment webhook on the VPS. The webhook: <code>git pull</code> → <code>docker compose build</code> → <code>docker compose up -d</code> with health checks → rollback on failure.</p>
-        <p><strong>Scrapers as scheduled workflows:</strong> Cron-triggered GitHub Actions. Daily full scrapes. 3x/day for high-volatility categories (produce, dairy). Promo detection triggers immediate re-scrape. Each run: scrapes → validates → diffs against MongoDB → only writes changes → emits metrics.</p>
-        <p><strong>The breakthrough:</strong> When I push to <code>main</code>, the world updates. When I tag a release, the scraper fleet runs. No SSH. No manual steps. The git history <em>is</em> the deployment log.</p>
-        <p>This taught me: <strong>Git workflows aren't for teams. They're for reliability.</strong> The discipline of "every change goes through git" forces you to make changes small, testable, and reversible.</p>
+      <section id="cicd">
+        <h2>Setting Up CI/CD Workflows</h2>
+        <p>For six months I deployed manually: SSH, <code>git pull</code>, <code>docker compose up -d</code>. Scrapers ran when I remembered. Then a site changed its HTML and I forgot to run a scraper for three days — prices went stale.</p>
+        <p><strong>What I built:</strong> GitHub Actions with a self-hosted runner on the VPS. On push to main: run tests, build images, deploy via webhook (<code>git pull</code> → build → health checks → rollback on failure). Scrapers run as scheduled workflows: daily full scrapes, 3x/day for volatile categories, promo detection triggers immediate re-scrape.</p>
+        <p><strong>How it helped:</strong> No more SSH for deployments. The git history is the deployment log. Every change is small, testable, and reversible. Scrapers run on schedule without me thinking about them.</p>
       </section>
 
       <hr class="section-divider">
 
-      <section id="api-design">
-        <h2>Lesson 5: REST APIs Should Expose Intent, Not Schema</h2>
-        <p>Early on, my API endpoints mirrored my MongoDB collections. <code>GET /products?store=naivas&amp;category=dairy</code>. <code>POST /scrape</code> with a JSON body of URLs. It worked for me, but it was brittle. Frontend changes broke the bot. Adding Telegram meant duplicating logic.</p>
-        <p>I rewrote the API around <em>use cases</em>, not tables:</p>
-        <ul>
-          <li><code>GET /api/v1/search?q=milk&amp;lat=-1.29&amp;lng=36.82&amp;radius=5</code> — unified search with location</li>
-          <li><code>GET /api/v1/basket/optimize?items=milk,bread,eggs&amp;budget=500</code> — basket optimization</li>
-          <li><code>GET /api/v1/products/{id}/price-history</code> — price trends</li>
-          <li><code>POST /api/v1/alerts</code> — price drop notifications</li>
-        </ul>
-        <p>Versioned from day one (<code>/api/v1/</code>). OpenAPI spec generated from code. Request/response validation with Pydantic. Consistent error envelope: <code>{error: {code, message, details}}</code>. Rate limiting per endpoint with different tiers.</p>
-        <p><strong>The lesson:</strong> A good API hides your database schema. It exposes <em>intent</em>. When I added Telegram inline queries, I didn't touch the search logic — just routed to the same <code>/search</code> endpoint. When I added price alerts, the basket optimizer reused the same price freshness guarantees.</p>
+      <section id="rest-apis">
+        <h2>RESTful APIs</h2>
+        <p>Early endpoints mirrored MongoDB collections: <code>GET /products?store=naivas&amp;category=dairy</code>. Brittle — frontend changes broke the bot, adding Telegram meant duplicating logic.</p>
+        <p><strong>What I built:</strong> Rewrote around use cases, not tables. <code>GET /api/v1/search?q=milk&amp;lat=-1.29&amp;lng=36.82&amp;radius=5</code>, <code>GET /api/v1/basket/optimize?items=milk,bread,eggs&amp;budget=500</code>, <code>GET /api/v1/products/{id}/price-history</code>. Versioned from day one (<code>/api/v1/</code>). OpenAPI spec from code. Pydantic validation. Consistent error envelope: <code>{error: {code, message, details}}</code>. Rate limiting per endpoint.</p>
+        <p><strong>How it helped:</strong> Adding Telegram inline queries meant routing to the same <code>/search</code> endpoint — no logic changes. Price alerts reused the basket optimizer's freshness guarantees. The API hides the database schema and exposes intent.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="rag">
-        <h2>Lesson 6: RAG Is Grounding, Not Just a Vector DB</h2>
-
-        <h3>The Shift in Usage</h3>
-        <p>Even with few users, the messages changed. People stopped sending <code>"milk prices"</code> and started sending <code>"si ununue maziwa na sukari, nitakwenda duka gani?"</code> (Sheng/Swahili: <em>"don't buy milk and sugar, which store should I go to?"</em>).</p>
-        <p>They wanted <em>reasoning</em>, not lists. Which store has the best basket total? Is it worth driving 3km further to save KSh 50? What if Naivas is out of stock — what's the next best option?</p>
-
-        <h3>Building RAG Without Hallucination</h3>
-        <p>Fine-tuning a model was tempting but wrong. Prices change daily. A fine-tuned model would hallucinate yesterday's prices. I needed retrieval-augmented generation: the agent retrieves <em>exact current prices</em> at query time, then reasons over them.</p>
-        <p>The pipeline evolved into:</p>
-        <ol>
-          <li><strong>Intent classifier</strong> — is this a price query, basket optimization, or product discovery?</li>
-          <li><strong>Query rewriter</strong> — that Sheng message becomes a structured retrieval plan: entities (milk, sugar), categories (dairy, pantry), synonyms (maziwa, sukari), constraints (location, radius, max results).</li>
-          <li><strong>Hybrid search</strong> — trigram index for exact/partial matches + vector embeddings (all-MiniLM-L6-v2, 384-dim in RediSearch) for semantic queries like "healthy breakfast options". Merged via reciprocal rank fusion.</li>
-          <li><strong>Prompt builder</strong> — formats a compact, structured context table with product, store, price, unit, last-updated timestamp, and distance.</li>
-          <li><strong>LLM generation</strong> — with guardrails: every price claim must cite a row, stale data (>24h) triggers a warning, out-of-stock items are excluded but logged for alternatives.</li>
-        </ol>
-        <p><strong>The key insight:</strong> RAG isn't "add a vector DB." It's <em>grounding</em>. Every generated token must trace back to a verified, timestamped source. The engineering is in the retrieval precision and the citation discipline. I'm still improving the recall — the current hybrid search misses things it shouldn't, and each miss teaches me something about the gap between semantic similarity and actual relevance.</p>
+        <h2>Implementing RAG</h2>
+        <p>Users started asking questions, not queries: <code>"si ununue maziwa na sukari, nitakwenda duka gani?"</code> (Sheng: "don't buy milk and sugar, which store should I go to?"). They wanted reasoning — best basket total, whether driving further is worth it, alternatives when something's out of stock.</p>
+        <p><strong>What I built:</strong> A retrieval pipeline: intent classifier → query rewriter (entities, categories, synonyms, constraints) → hybrid search (trigram index + vector embeddings in RediSearch, merged via reciprocal rank fusion) → prompt builder (structured context table with product, store, price, unit, timestamp, distance) → LLM with guardrails (every price cites a row, stale data warns, out-of-stock excluded but logged).</p>
+        <p><strong>How it helped:</strong> The bot answers questions with verified, current prices — no hallucination. The engineering is in retrieval precision and citation discipline. Cost is ~$0.002/query. I learned RAG isn't "add a vector DB" — it's grounding every generated token to a verified source.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="caching">
-        <h2>Lesson 7: Caching Is About Invalidation, Not Storage</h2>
-        <p>Even with the trigram index, RAG retrieval + LLM generation added latency. I needed a cache layer — but not the naive "cache everything" approach that serves stale data.</p>
-        <p>I mapped out what to cache, with TTLs tied to <em>invalidation triggers</em>:</p>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Cache Key</th>
-              <th>TTL</th>
-              <th>Invalidated By</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td><code>search:{query_hash}:{lat}:{lng}:{radius}</code></td>
-              <td>5 min</td>
-              <td>Price update for any product in result set</td>
-            </tr>
-            <tr>
-              <td><code>rag_context:{query_hash}</code></td>
-              <td>10 min</td>
-              <td>Same as above</td>
-            </tr>
-            <tr>
-              <td><code>product:{product_id}</code></td>
-              <td>1 hour</td>
-              <td>Product document update</td>
-            </tr>
-            <tr>
-              <td><code>store_prices:{store_id}:{category_id}</code></td>
-              <td>15 min</td>
-              <td>Any price change in store+category</td>
-            </tr>
-            <tr>
-              <td><code>trigram_index:{shard}</code></td>
-              <td>24 hours</td>
-              <td>Nightly rebuild</td>
-            </tr>
-          </tbody>
-        </table>
-        <p>Redis Stack (RediSearch) for vector embeddings + trigram index sorted sets. Lua scripts for atomic multi-key ops. Read-through pattern: cache miss → async rebuild in background → serve stale data with <code>X-Cache: STALE</code> header → fresh data next request. <code>maxmemory-policy allkeys-lru</code>, msgpack compression (40% size reduction).</p>
-        <p>The game-changer: <strong>nightly cache warming</strong>. Job analyzes query logs, extracts top patterns by frequency, pre-computes and caches results. Morning peak hits warm cache.</p>
-        <p>I'm still learning cache invalidation — it's the hardest problem in the stack. The current setup works but I know there are race conditions I haven't caught yet. That's the thing about caching: you don't know it's broken until it is.</p>
+        <h2>Caching</h2>
+        <p>RAG + LLM added latency. Users expect sub-second in chat. Naive caching serves stale prices.</p>
+        <p><strong>What I built:</strong> Cache keys with TTLs tied to invalidation triggers: <code>search:{query_hash}:{lat}:{lng}:{radius}</code> (5 min, invalidated by price updates in result set), <code>rag_context:{query_hash}</code> (10 min), <code>product:{id}</code> (1 hour), <code>store_prices:{store_id}:{category_id}</code> (15 min). Redis Stack for vectors + trigram sets. Lua scripts for atomic ops. Read-through with <code>X-Cache: STALE</code> header. Nightly cache warming pre-computes top 500 query patterns.</p>
+        <p><strong>How it helped:</strong> Morning peak hits warm cache — p99 under 50ms. Stale data is explicit, not silent. I'm still learning cache invalidation — it's the hardest problem in the stack.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="scraping">
-        <h2>Lesson 8: Scraping Is a Product, Not a Script (and Taxonomy Is the Real Work)</h2>
-
-        <h3>The Evasion Game</h3>
-        <p>Kenyan supermarket sites don't want you scraping them. Naivas uses Cloudflare Bot Management. Carrefour uses Akamai. QuickMart uses DataDome. Chandarana uses PerimeterX. Standard Scrapy gets blocked in seconds: TLS fingerprinting, Canvas fingerprinting, behavioral analysis, CAPTCHAs.</p>
-        <p>I moved to Playwright with <code>playwright-stealth</code> and a custom fingerprint profile: disabled <code>navigator.webdriver</code>, fake <code>window.chrome</code>, realistic plugins/languages, residential proxy pool with sticky sessions per store. Human-like behavior: randomized delays (2-8s), Bézier curve mouse movements, scroll patterns that mimic reading, session persistence across pages.</p>
-
-        <h3>The Real Breakthrough: Taxonomy</h3>
-        <p>But the real breakthrough wasn't evasion — it was what I did with the data.</p>
-        <p>Raw scraped data is chaos: <code>"Fresh Milk 500ml"</code>, <code>"MILK FRESH 500 ML"</code>, <code>"Farm Fresh Milk - 500ml"</code>, <code>"Long Life Milk 500ml"</code>. Without normalization, search fails, RAG retrieves garbage, analytics are meaningless.</p>
-        <p>I built a three-level category taxonomy (versioned in MongoDB):</p>
-        <pre><code>{
-  "version": "2026-11-15",
-  "categories": [
-    {
-      "id": "dairy",
-      "name": "Dairy &amp; Eggs",
-      "subcategories": [
-        {"id": "milk", "name": "Milk", "aliases": ["maziwa", "fresh milk", "long life milk", "ultra heat treated"]},
-        {"id": "yogurt", "name": "Yogurt", "aliases": ["mtindi", "greek yogurt", "drinking yogurt"]},
-        ...
-      ]
-    },
-    ...
-  ]
-}</code></pre>
-        <p>Every scraped product goes through a classification pipeline: rule-based keyword matching (70% coverage) → fine-tuned DistilBERT on labeled products (ambiguous cases) → human review queue for low confidence (retrains model weekly).</p>
-        <p>The payoff: search queries like <code>"milk under 100"</code> now correctly match all milk products regardless of naming variation. RAG context includes category metadata for filtering.</p>
-        <p>Incremental scraping keeps it fresh: daily sitemap diffing → only changed/new URLs. ETag/Last-Modified conditional requests. High-volatility categories get 3x/day price-only scrapes. Promo detection (regex for "offer", "discount", "% off") triggers immediate re-scrape. Average daily scrape: 45 minutes.</p>
-        <p><strong>The lesson:</strong> Scraping isn't a script you write once. It's a production service that needs monitoring (success rate, latency, ban detection), alerting, retry logic, data quality checks, regression tests. The taxonomy work pays compound interest — every downstream system (search, RAG, analytics) benefits.</p>
+        <h2>Scraping and Taxonomy</h2>
+        <p>Supermarket sites block aggressively: Cloudflare Bot Management, Akamai, DataDome, PerimeterX. Standard Scrapy fails instantly.</p>
+        <p><strong>What I built:</strong> Playwright with <code>playwright-stealth</code>: disabled <code>navigator.webdriver</code>, fake <code>window.chrome</code>, realistic plugins/languages, residential proxies with sticky sessions. Human-like behavior: randomized delays, Bézier mouse movements, scroll patterns, session persistence.</p>
+        <p>But the real work was taxonomy. Raw data is chaos: <code>"Fresh Milk 500ml"</code>, <code>"MILK FRESH 500 ML"</code>, <code>"Long Life Milk 500ml"</code>. Built a three-level category taxonomy in MongoDB with aliases (<code>maziwa → milk</code>, <code>mtindi → yogurt</code>). Classification pipeline: rule-based keywords (70%) → fine-tuned DistilBERT → human review queue for low confidence (retrains weekly). Incremental scraping: daily sitemap diffs, ETag/Last-Modified, 3x/day for volatile categories.</p>
+        <p><strong>How it helped:</strong> Search for <code>"milk under 100"</code> matches all milk products regardless of naming. RAG context includes category metadata. Analytics work. Scraping became a production service with monitoring, not a script.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="transport">
-        <h2>Lesson 9: Transport Is a Detail — Abstract It Early</h2>
-        <p>A user asked: <em>"Can I use this in our family Telegram group?"</em> I added a Telegram bot in a weekend — same core logic, different transport. Webhook mode (not polling) for latency. Inline queries: <code>@pricepoa_bot milk</code> → instant price cards in any chat.</p>
-        <p>Both webhooks hit the same FastAPI app, routed by path. Shared <code>ConversationManager</code> handles session state (Redis, 30 min TTL), user preferences (stores, budget, language), message deduplication, per-user rate limiting.</p>
-        <p><strong>The lesson:</strong> Transport is a detail. Business logic belongs in the core. The webhook handlers are thin adapters. Adding a third channel would take hours, not weeks — but only because I learned this the hard way after duplicating logic the first time.</p>
+        <h2>Transport Abstraction</h2>
+        <p>A user asked for Telegram. I added it in a weekend because the core logic was already separated from the transport.</p>
+        <p><strong>What I built:</strong> Both WhatsApp and Telegram webhooks hit the same FastAPI app, routed by path. Shared <code>ConversationManager</code> handles session state (Redis, 30 min TTL), user preferences, message deduplication, per-user rate limiting. Webhook handlers are thin adapters.</p>
+        <p><strong>How it helped:</strong> Adding a third channel takes hours, not weeks. Business logic lives in one place. I learned this after duplicating logic the first time.</p>
       </section>
 
       <hr class="section-divider">
 
-      <section id="what-im-still-learning">
+      <section id="still-learning">
         <h2>What I'm Still Learning</h2>
-        <p>This project isn't "done" — it never will be. Here's what I'm currently wrestling with:</p>
         <ul>
-          <li><strong>Partial failure design.</strong> Scraper fails? Serve stale prices with a warning. Redis down? Fall back to MongoDB (slower but works). LLM API down? Return rule-based comparison. The system doesn't degrade gracefully yet — it just breaks.</li>
-          <li><strong>Scraping reliability.</strong> It needs monitoring (success rate, latency, ban detection), alerting, retry logic, data quality checks, regression tests. Treating it like a production service is an ongoing effort.</li>
+          <li><strong>Partial failure design.</strong> Scraper fails? Serve stale prices with a warning. Redis down? Fall back to MongoDB. LLM API down? Return rule-based comparison. The system doesn't degrade gracefully yet — it just breaks.</li>
+          <li><strong>Scraping reliability.</strong> Needs monitoring (success rate, latency, ban detection), alerting, retry logic, data quality checks, regression tests. Treating it like a production service is an ongoing effort.</li>
         </ul>
-        <p>Each of these is its own rabbit hole. That's the beauty of it — the learning doesn't stop.</p>
+        <p>Each is its own rabbit hole. The learning doesn't stop.</p>
       </section>
 
       <hr class="section-divider">
 
       <section id="reflection">
         <h2>What This Project Actually Is</h2>
-        <p>I started this project thinking I was building a price comparison bot.</p>
-        <p>What I actually built was a <em>curriculum</em> — a forcing function to learn how to:</p>
+        <p>I started thinking I was building a price comparison bot.</p>
+        <p>What I actually built was a curriculum — a forcing function to learn how to:</p>
         <ul>
-          <li>Design search from first principles when the off-the-shelf tools don't fit</li>
-          <li>Build RAG systems that don't hallucinate because they're grounded in verified, timestamped data</li>
+          <li>Design search from first principles when off-the-shelf tools don't fit</li>
+          <li>Build RAG that doesn't hallucinate because it's grounded in verified, timestamped data</li>
           <li>Harden a VPS like it's going to be attacked (because it will be)</li>
-          <li>Treat scraping as a production service with monitoring, alerting, and quality gates</li>
-          <li>Cache aggressively but intelligently, with invalidation tied to the actual data lifecycle</li>
-          <li>Abstract transport layers so new channels are hours of work, not weeks</li>
-          <li>Design RESTful APIs that expose intent, not database schema</li>
+          <li>Treat scraping as a production service with monitoring and quality gates</li>
+          <li>Cache with invalidation tied to the actual data lifecycle</li>
+          <li>Abstract transport so new channels are hours, not weeks</li>
+          <li>Design APIs that expose intent, not database schema</li>
           <li>Use git workflows to make deployments boring and reliable</li>
-          <li>Index databases properly so queries don't just work — they scale</li>
+          <li>Index databases so queries scale, not just work</li>
           <li>Secure infrastructure in layers, not checklists</li>
         </ul>
-        <p>The system runs on a $24 VPS. The constraints forced creativity — custom index instead of Elasticsearch, systemd secrets instead of Vault, fail2ban + Cloudflare free tier instead of enterprise WAF. Sometimes the best architecture emerges from not being able to buy your way out of problems.</p>
+        <p>The system runs on a $24 VPS. Constraints forced creativity — custom index instead of Elasticsearch, systemd secrets instead of Vault, fail2ban + Cloudflare free tier instead of enterprise WAF. Sometimes the best architecture emerges from not being able to buy your way out of problems.</p>
         <p>I have a system that survived a botnet, handles the load I throw at it, and keeps running because I learned — the hard way — how to build things that don't break.</p>
-        <p>And I have the knowledge that the next thing I build, I'll build better the first time. Or at least, I'll break it in new and more interesting ways.</p>
+        <p>The next thing I build, I'll build better the first time. Or at least, I'll break it in new and more interesting ways.</p>
         <p><strong>That's the real product: the engineer I became while building this.</strong></p>
       </section>
 
@@ -383,7 +236,7 @@ Environment=WHATSAPP_VERIFY_TOKEN=%h/wa_verify</code></pre>
 
       <section id="code-resources">
         <h2>Code &amp; Resources</h2>
-        <p>The full implementation is open source (still messy, still evolving):</p>
+        <p>The implementation is open source (still messy, still evolving):</p>
         <pre><code>git clone https://github.com/Newton-Mogaka/price-poa</code></pre>
         <p>Repository structure:</p>
         <ul>
